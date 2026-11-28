@@ -7,6 +7,13 @@
 const ES_TARGETS=[['none','Nowhere else (just save)'],['blender','Blender'],['unity','Unity'],['godot','Godot'],['unreal','Unreal Engine'],['roblox','Roblox Studio']];
 const ES_PORT=47650;
 const es=(()=>{const d={to:'none',dirs:{},blender:''};try{return Object.assign(d,JSON.parse(localStorage.getItem('gs.engines')||'{}'));}catch(e){return d;}})();
+/* (0.98.25) which render pipeline the Unity project uses, from its package list. Changes texCfg.unityRP unless the user picked one
+   for this project (force: the project was just chosen). Returns true when it changed something. */
+async function esDetectUnityRP(dir,force){if(!dir||!platform.isDesktop)return false;if(!force&&texCfg.unityRPSeen===dir)return false;
+  let rp=null;try{const t=new TextDecoder().decode(await platform.readFile(dir.replace(/[\\/]+$/,'')+(dir.includes('\\')?'\\':'/')+'Packages'+(dir.includes('\\')?'\\':'/')+'manifest.json'));
+    rp=/com\.unity\.render-pipelines\.high-definition/.test(t)?'hdrp':/com\.unity\.render-pipelines\.universal/.test(t)?'urp':'builtin';}catch(e){return false;}
+  const was=texCfg.unityRP;if(force||texCfg.unityRPAuto!==false)texCfg.unityRP=rp;texCfg.unityRPSeen=dir;texCfg.unityRPAuto=true;
+  if(texCfg.unityRP!==was)toast('This Unity project uses '+({hdrp:'HDRP',urp:'URP',builtin:'the Built-in pipeline'})[rp]+'.');return true;}
 function esSave(){try{localStorage.setItem('gs.engines',JSON.stringify(es));}catch(e){}}
 const esActive=()=>platform.isDesktop&&es.to&&es.to!=='none';
 const esSep=d=>d.includes('\\')?'\\':'/';
@@ -37,12 +44,12 @@ function esRow(redraw){if(!platform.isDesktop)return [el('p',{class:'note',text:
         /* Unreal: the Content folder was picked, but the project is the folder above it (the project record must stay out of Content, or Unreal offers to import it) */
         let moved=false;if(es.to==='unreal'&&/[\\/]Content[\\/]*$/i.test(p)&&!(await esCheckProject('unreal',p))){const up=p.replace(/[\\/]+$/,'').replace(/[\\/][^\\/]*$/,'');if(up&&await esCheckProject('unreal',up)){p=up;moved=true;}}
         /* a folder without the project file is still taken (the warning stays in the window, not in a pop-up that is easy to miss) */
-        es.warn=moved?'You picked the Content folder, so the project folder above it is used.':(await esCheckProject(es.to,p))?'':'No '+(es.to==='godot'?'project.godot':'.uproject file')+' in that folder. Is it the top folder of your '+label+' project? Sending will still use it.';es.dirs[es.to]=p;esSave();redraw();}})),
+        es.warn=moved?'You picked the Content folder, so the project folder above it is used.':(await esCheckProject(es.to,p))?'':'No '+(es.to==='godot'?'project.godot':'.uproject file')+' in that folder. Is it the top folder of your '+label+' project? Sending will still use it.';es.dirs[es.to]=p;esSave();if(es.to==='unity')await esDetectUnityRP(p,true);redraw();}})),
       es.warn?el('p',{class:'note',id:'esWarn',text:es.warn}):null,
-      es.to==='unity'?el('div',{class:'frow'},el('label',{text:'Unity render pipeline'}),seg([['urp','URP'],['builtin','Built-in']],texCfg.unityRP||'urp',v=>{texCfg.unityRP=v;},'Unity render pipeline')):null,
+      es.to==='unity'?(esDetectUnityRP(d,false).then(ch=>{if(ch)redraw();}),el('div',{class:'frow'},el('label',{text:'Unity render pipeline'}),seg([['urp','URP'],['hdrp','HDRP'],['builtin','Built-in']],texCfg.unityRP||'urp',v=>{texCfg.unityRP=v;texCfg.unityRPAuto=false;redraw();},'Unity render pipeline'),texCfg.unityRPSeen&&texCfg.unityRPSeen===d?el('span',{class:'dim',text:'(read from the project)'}):null)):null,
       (es.to==='unity'||es.to==='godot'||es.to==='unreal')?chk('esShaders','Bring the Gouache shader over (a material per texture set)',texCfg.engShader!==false,v=>{texCfg.engShader=v;}):null,
-      el('p',{class:'note',text:es.to==='unity'?'Files go to Assets/Gouache/<name>. Unity imports them when you switch to it. Choose URP or the Built-in pipeline above (HDRP isn’t covered); put each .mat on your model. Built-in has no see-through materials. The .glb needs the glTFast package (Package Manager).':
-        es.to==='godot'?'Files go to res://gouache/<name>. Godot imports them when you switch to it. Each texture set gets a .tres material with its shader: assign it to the model’s surfaces.':
+      el('p',{class:'note',text:es.to==='unity'?'Files go to Assets/Gouache/<name>. Unity imports them when you switch to it. The render pipeline is read from the project (you can change it above). URP and Built-in get the Gouache looks; HDRP gets HDRP Lit materials (Skin uses HDRP’s subsurface skin), so Toon, Ink and the other drawn styles look like plain lit materials there. The materials go onto the model by themselves. Built-in has no see-through materials. The .glb needs the glTFast package (Package Manager).':
+        es.to==='godot'?'Files go to res://gouache/<name>. Godot imports them when you switch to it. Each texture set gets a .tres material with its shader, and the exported model is set up to use them.':
         'Files go to Content/Gouache/<name>. With the Gouache shader ticked, run gouache_unreal_setup.py in Unreal (turn on the Python Editor Script Plugin, then Tools › Execute Python Script): it imports the textures and builds a material per texture set. Otherwise drag the .glb into the Content Browser.'}));}
   out.push(...elRow(redraw));
   return out.filter(Boolean);}

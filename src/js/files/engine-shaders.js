@@ -12,11 +12,11 @@
      material and follow the Directional Light through a parameter collection).
    The look is a close match, not identical: each engine lights differently. */
 /* bump this when a look's shader changes in a way that matters: Gouache then offers to update the master shaders already in a game */
-const ESH_MASTER_VER=5;
+const ESH_MASTER_VER=6;
 /* shared files from before are replaced without asking: before version 3 they had errors (Unity: a broken comment in the shader and a lost
    backslash in GouacheAssign.cs, which stopped every script in the project, the live link too); version 4 (0.94.4) fixed giving the model
    its materials in Unity's newer material import mode */
-const ESH_MASTER_FIX=4;
+const ESH_MASTER_FIX=6;/* (0.98.25) GouacheAssign.cs builds HDRP materials */
 async function eshStale(path){if(!/\.(shader|cs|gdshader)$/i.test(path))return false;
   try{const t=new TextDecoder().decode(await platform.readFile(path));const m=/gouache-master (\d+)/.exec(t);
     if(m)return +m[1]<ESH_MASTER_FIX;return /\.cs$/i.test(path);/* our scripts before 0.94.4 had no version line */}catch(e){return false;}}
@@ -790,11 +790,94 @@ public class GouacheAssign : AssetPostprocessor
         }
     }
 
+    // (HDRP) a material description from Gouache: <Set>.gouache-hdrp.json next to its textures.
+    // HDRP can't use Gouache's own shader, so the material is made with HDRP's Lit shader (Subsurface skin for Skin).
+    [System.Serializable]
+    public class HdrpSpec { public string name = ""; public string baseMap = ""; public string maskMap = ""; public string normalMap = ""; public string emisMap = ""; public bool skin = false; public bool alpha = false; public float roughness = 0.6f; public float metallic = 0f; }
+
+    static System.Type FindType(string full)
+    {
+        foreach (System.Reflection.Assembly a in System.AppDomain.CurrentDomain.GetAssemblies())
+        {
+            System.Type t = a.GetType(full);
+            if (t != null) return t;
+        }
+        return null;
+    }
+
+    static void CallStatic(string type, string method, object[] args, System.Type[] sig)
+    {
+        System.Type t = FindType(type);
+        if (t == null) return;
+        System.Reflection.MethodInfo mi = t.GetMethod(method, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, sig, null);
+        if (mi == null) return;
+        try { mi.Invoke(null, args); } catch (System.Exception ex) { Debug.LogWarning("Gouache: " + type + "." + method + ": " + ex.Message); }
+    }
+
+    static Texture2D Tex(string dir, string file)
+    {
+        if (string.IsNullOrEmpty(file)) return null;
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/" + file);
+    }
+
+    static void BuildHdrp(string specPath)
+    {
+        Shader sh = Shader.Find("HDRP/Lit");
+        if (sh == null) { Debug.LogWarning("Gouache: this project has no HDRP/Lit shader. Is it an HDRP project? Pick URP or Built-in in Gouache's export window."); return; }
+        HdrpSpec s = JsonUtility.FromJson<HdrpSpec>(File.ReadAllText(specPath));
+        if (s == null || string.IsNullOrEmpty(s.name)) return;
+        string dir = Dir(specPath), matPath = dir + "/" + s.name + ".mat";
+        Material m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+        bool made = m == null;
+        if (made) m = new Material(sh); else m.shader = sh;
+        Texture2D b = Tex(dir, s.baseMap), mk = Tex(dir, s.maskMap), n = Tex(dir, s.normalMap), e = Tex(dir, s.emisMap);
+        m.SetColor("_BaseColor", Color.white);
+        if (b != null) m.SetTexture("_BaseColorMap", b);
+        if (mk != null)
+        {
+            m.SetTexture("_MaskMap", mk);
+            m.SetFloat("_MetallicRemapMin", 0f); m.SetFloat("_MetallicRemapMax", 1f);
+            m.SetFloat("_SmoothnessRemapMin", 0f); m.SetFloat("_SmoothnessRemapMax", 1f);
+            m.SetFloat("_AORemapMin", 0f); m.SetFloat("_AORemapMax", 1f);
+        }
+        else { m.SetFloat("_Metallic", s.metallic); m.SetFloat("_Smoothness", 1f - s.roughness); }
+        if (n != null) { m.SetTexture("_NormalMap", n); m.SetFloat("_NormalScale", 1f); }
+        if (e != null) { m.SetTexture("_EmissiveColorMap", e); m.SetColor("_EmissiveColor", Color.white); m.SetColor("_EmissiveColorLDR", Color.white); m.SetFloat("_EmissiveIntensity", 1f); }
+        m.SetFloat("_MaterialID", 1f);
+        if (s.alpha) { m.SetFloat("_SurfaceType", 1f); m.SetFloat("_BlendMode", 0f); }
+        if (made) AssetDatabase.CreateAsset(m, matPath);
+        // Skin: HDRP's subsurface scattering with a diffusion profile called Skin, when the project has one
+        if (s.skin)
+        {
+            System.Type dp = FindType("UnityEngine.Rendering.HighDefinition.DiffusionProfileSettings");
+            Object profile = null;
+            if (dp != null)
+                foreach (string g in AssetDatabase.FindAssets("Skin t:DiffusionProfileSettings"))
+                { profile = AssetDatabase.LoadAssetAtPath(AssetDatabase.GUIDToAssetPath(g), dp); if (profile != null) break; }
+            if (profile != null)
+            {
+                m.SetFloat("_MaterialID", 0f); m.SetFloat("_SubsurfaceMask", 1f);
+                CallStatic("UnityEngine.Rendering.HighDefinition.HDMaterial", "SetDiffusionProfile", new object[] { m, profile }, new System.Type[] { typeof(Material), dp });
+            }
+            else Debug.Log("Gouache: no Skin diffusion profile in this project, so " + s.name + " uses the standard Lit look.");
+        }
+        // let HDRP set its keywords (normal map, mask map, subsurface, transparency)
+        CallStatic("UnityEngine.Rendering.HighDefinition.HDMaterial", "ValidateMaterial", new object[] { m }, new System.Type[] { typeof(Material) });
+        CallStatic("UnityEditor.Rendering.HighDefinition.HDShaderUtils", "ResetMaterialKeywords", new object[] { m }, new System.Type[] { typeof(Material) });
+        EditorUtility.SetDirty(m);
+        AssetDatabase.SaveAssets();
+    }
+
     // .mat files that came in after the model: import the model again so it picks them up
     static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
     {
         HashSet<string> dirs = new HashSet<string>();
         HashSet<string> models = new HashSet<string>();
+        List<string> specs = new List<string>();
+        foreach (string p in imported)
+            if (p.Contains("/Gouache/") && p.EndsWith(".gouache-hdrp.json")) specs.Add(p);
+        if (specs.Count > 0)
+            EditorApplication.delayCall += () => { foreach (string sp in specs) BuildHdrp(sp); AssetDatabase.Refresh(); };
         foreach (string p in imported)
         {
             if (!p.Contains("/Gouache/")) continue;
@@ -864,6 +947,19 @@ function eshUnrealParams(sh,size,hasOrm){const k=sh.kind,P=shParams(sh),lin=c=>(
 /* ---------------- both: build the extra files for one export ----------------
    info[setName] = { sh (the set's shader), tex {BaseColor, ORM, Normal, Emissive: {name,data}}, alpha }
    Returns the files to add beside the textures (names are relative to the export folder). */
+/* a Godot 4 import file for a model, with each material swapped for an external one (keeps the uid of an import file already there: eshGodotImportMerge) */
+function eshGodotImport(src,mats,uid){const q=x=>JSON.stringify(x);
+  const m=mats.map(([n,path])=>q(n)+': {\n"use_external/enabled": true,\n"use_external/path": '+q(path)+',\n"use_external/fallback_path": '+q(path)+'\n}').join(',\n');
+  return '[remap]\n\nimporter="scene"\nimporter_version=1\ntype="PackedScene"\n'+(uid?'uid="'+uid+'"\n':'')+'\n[deps]\n\nsource_file='+q(src)+'\n\n[params]\n\n_subresources={\n"materials": {\n'+m+'\n}\n}\n';}
+/* an import file written by Godot already: keep its settings, put our materials into its _subresources */
+function eshGodotImportMerge(old,src,mats){const uid=(/^uid="([^"]+)"/m.exec(old)||[])[1];
+  if(!/\[params\]/.test(old))return eshGodotImport(src,mats,uid);
+  const fresh=eshGodotImport(src,mats,uid),sub=fresh.slice(fresh.indexOf('_subresources='));
+  /* drop the old _subresources block (it runs to the closing brace at the start of a line) and add ours at the end of [params] */
+  let t=old;const at=t.search(/^_subresources=\{/m);
+  if(at>=0){let i=t.indexOf('{',at),depth=0,inStr=false;for(;i<t.length;i++){const c=t[i];if(c==='"'&&t[i-1]!=='\\')inStr=!inStr;if(inStr)continue;if(c==='{')depth++;else if(c==='}'){depth--;if(!depth){i++;break;}}}
+    t=t.slice(0,at)+t.slice(i).replace(/^\s*\n/,'');}
+  return t.replace(/\s+$/,'')+'\n'+sub;}
 function eshFiles(to,name,info,size,modelFile,opt){const out=[],pn=pascal(name),sets=Object.keys(info);
   if(to==='godot'){const base='res://gouache/'+pn+'/',sh0='res://gouache/_shaders/',made=new Set();
     for(const s of sets){const I=info[s],T=I.tex||{},sh=I.sh||{kind:'std',p:{}},sn=eshSafe(s),look=eshLook(sh.kind),alpha=!!I.alpha,file=look+(alpha?'_alpha':'')+'.gdshader';
@@ -883,6 +979,19 @@ function eshFiles(to,name,info,size,modelFile,opt){const out=[],pn=pascal(name),
         for(let n=ESH_FUR_SHELLS;n>=1;n--)out.push({name:sn+'_fur'+n+'.tres',data:new TextEncoder().encode(eshGodotMaterial(sh0+file,texs,[...params,['shell_k','float',eshF(n/ESH_FUR_SHELLS)]],n<ESH_FUR_SHELLS?base+sn+'_fur'+(n+1)+'.tres':null))});
         out.push({name:sn+'.tres',data:new TextEncoder().encode(eshGodotMaterial(sh0+file,texs,params,base+sn+'_fur1.tres'))});continue;}
       out.push({name:sn+'.tres',data:new TextEncoder().encode(eshGodotMaterial(sh0+file,texs,params,outline?base+sn+'_outline.tres':null))});}
+    /* (0.98.25, Kenn: the model showed its plain look) the model's import settings tell Godot to use these materials, matched by the
+       material names in the model (the texture set names) */
+    if(modelFile&&/\.(glb|gltf|fbx)$/i.test(modelFile)){const mats=sets.map(s=>[s,base+eshSafe(s)+'.tres']);out.push({name:modelFile+'.import',godotImport:{src:base+modelFile,mats},data:new TextEncoder().encode(eshGodotImport(base+modelFile,mats))});}
+    return out;}
+  if(to==='unity'&&texCfg.unityRP==='hdrp'){
+    /* (0.98.25, Kenn's HDRP project: the Gouache shader showed pink) HDRP materials are made in Unity by GouacheAssign.cs with HDRP/Lit,
+       from a small description per texture set; the textures get their .meta files here (the mask map is linear) */
+    for(const s of sets){const I=info[s],T=I.tex||{},sh=I.sh||{kind:'std',p:{}},sn=eshSafe(s);
+      const reg=(f,kind)=>{if(!f)return;out.push({name:f.name+'.meta',data:new TextEncoder().encode(eshUnityMeta('tex',eshGuid(pn+'/'+f.name),kind))});};
+      reg(T.BaseColor,'color');reg(T.MaskMap,'data');reg(T.Normal,'normal');reg(T.Emissive,'color');
+      const P=shParams(sh)||{};
+      out.push({name:sn+'.gouache-hdrp.json',data:new TextEncoder().encode(JSON.stringify({name:sn,baseMap:T.BaseColor?T.BaseColor.name:'',maskMap:T.MaskMap?T.MaskMap.name:'',normalMap:T.Normal?T.Normal.name:'',emisMap:T.Emissive?T.Emissive.name:'',skin:sh.kind==='skin',alpha:!!I.alpha,roughness:.6,metallic:0}))});}
+    out.push({name:'../GouacheAssign.cs',data:new TextEncoder().encode(ESH_UNITY_ASSIGN),shared:true},{name:'../GouacheAssign.cs.meta',data:new TextEncoder().encode(eshUnityMeta('mono',ESH_ASSIGN_GUID)),shared:true});
     return out;}
   if(to==='unity'){const bi=texCfg.unityRP==='builtin',shaderPath=bi?'../GouacheShadedBuiltin.shader':'../GouacheShaded.shader',sguid=bi?ESH_BUILTIN_GUID:ESH_SHADER_GUID;
     for(const s of sets){const I=info[s],T=I.tex||{},sh=I.sh||{kind:'std',p:{}},sn=eshSafe(s),g={};
