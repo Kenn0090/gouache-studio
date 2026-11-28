@@ -4,13 +4,13 @@
    Each track owns a real filter layer (tr._L) that is put above the frame while in Animation mode. */
 const AFX_IDS=['filmGrain','dissolve','vfxGlow','radialBlur','warp','distort','noise','gradMap','blur','motionBlur','hueSat','levels','pixelBitmap','halftone','glass','acid'];
 const AFX_EASE=[['lin','Linear'],['in','Ease in'],['out','Ease out'],['io','Ease in-out'],['hold','Hold']];
-const afxEase=(e,t)=>e==='in'?t*t:e==='out'?1-(1-t)*(1-t):e==='io'?t*t*(3-2*t):t;
+const afxEase=(e,t,k)=>e==='curve'&&k&&k.c?3*(1-t)*(1-t)*t*k.c[0]+3*(1-t)*t*t*k.c[1]+t*t*t:e==='in'?t*t:e==='out'?1-(1-t)*(1-t):e==='io'?t*t*(3-2*t):t;
 const afxList=()=>{const A=A_();return A?(A.fxl||(A.fxl=[])):[];};
 const afxAnimatable=id=>(FX[id].defs||[]).filter(d=>typeof d.value==='number');
 /* value of one slider at frame f */
 function afxValue(tr,key,f){const ks=tr.keys[key];if(!ks||!ks.length)return tr.v[key];
   if(f<=ks[0].f)return ks[0].v;const l=ks[ks.length-1];if(f>=l.f)return l.v;
-  for(let i=0;i<ks.length-1;i++){const a=ks[i],b=ks[i+1];if(f>=a.f&&f<=b.f){if(a.e==='hold')return a.v;return a.v+(b.v-a.v)*afxEase(a.e,(f-a.f)/(b.f-a.f));}}
+  for(let i=0;i<ks.length-1;i++){const a=ks[i],b=ks[i+1];if(f>=a.f&&f<=b.f){if(a.e==='hold')return a.v;return a.v+(b.v-a.v)*afxEase(a.e,(f-a.f)/(b.f-a.f),a);}}
   return tr.v[key];}
 function afxValues(tr,f){const v=Object.assign({},tr.v);for(const k in tr.keys)v[k]=afxValue(tr,k,f);if(FX[tr.id].frameSeed&&v.animated!==false)v.seed=(tr.v.seed||0)+f*13.37;return v;}
 function afxLayer(tr){if(!tr._L){tr._L=newFxLayerObj(FX[tr.id].title,[{id:tr.id,v:fxDefaults(FX[tr.id]),on:true}],'base');tr._L.autoName=false;}return tr._L;}
@@ -78,10 +78,10 @@ function renderAnimFx(){const A=A_();const box=tlParts.fxbox;if(!box||ui.mode!==
   const f=A.cur;
   const ease=el('select',{class:'tlsel','aria-label':'Easing for new keys',title:'How the value moves after a new keyframe'});for(const [v,t] of AFX_EASE)ease.append(el('option',{value:v,text:t}));ease.value=afxUI.ease;
   ease.onchange=()=>{afxUI.ease=ease.value;};
-  ed.append(el('div',{class:'afxtop'},el('b',{text:FX[tr.id].title}),el('span',{class:'dim',text:'Frame '+(f+1)}),el('label',{class:'dim',text:'New keys: '}),ease));
+  ed.append(el('div',{class:'afxtop'},el('b',{text:FX[tr.id].title}),el('span',{class:'dim',text:'Frame '+(f+1)}),el('label',{class:'dim',text:'New keys: '}),ease,el('button',{class:'btn sm',id:'afxSweep',text:'Sweep…',title:'Move a slider from one value to another across the frames (there and back, repeat, speed)',onclick:()=>dlgSweep(afxUI.sel,afxUI.lastKey)})));
   const grid=el('div',{class:'afxgrid'});
   for(const d of afxAnimatable(tr.id)){const ks=tr.keys[d.key],has=ks&&ks.some(k=>k.f===f);
-    const s=makeSlider(Object.assign({},d,{value:afxValue(tr,d.key,f),id:'afx_'+d.key,onInput:x=>afxEditStep(afxUI.sel,d.key,x)}));
+    const s=makeSlider(Object.assign({},d,{value:afxValue(tr,d.key,f),id:'afx_'+d.key,onInput:x=>{afxUI.lastKey=d.key;afxEditStep(afxUI.sel,d.key,x);}}));
     const dia=el('button',{class:'afxdia'+(has?' on':ks&&ks.length?' mid':''),title:has?'Remove the keyframe on this frame':'Keyframe this slider on this frame','aria-label':'Keyframe '+(d.label||d.key),text:'◆'});
     dia.dataset.key=d.key;dia.onclick=()=>{const k=tr.keys[d.key],on=k&&k.some(x=>x.f===A_().cur);if(on)afxDelKey(afxUI.sel,d.key,A_().cur);else afxSetKey(afxUI.sel,d.key,A_().cur,afxValue(tr,d.key,A_().cur));};
     grid.append(el('div',{class:'afxsl'},dia,s.el));}

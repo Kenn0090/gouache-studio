@@ -107,3 +107,5 @@ if(window.__gs)Object.assign(window.__gs,{p3r,p3ReadyShow,p3ReadyEnd});
 if(window.__gs)Object.assign(window.__gs,{rtPixels,rtSkinUniform,rtShadeList});
 if(window.__gs)Object.assign(window.__gs,{vpOpen,vpRender,rtOpts,rtDenoised});
 if(window.__gs)Object.assign(window.__gs,{swUsable,uvmBuild,swBaseR,swWpt,swDab,uvmPos,swSegOk});
+if(window.__gs)Object.assign(window.__gs,{afxSweepKeys,afxSweepMerge,dlgSweep,afxAdd,afxList,afxValue,afxEase,quickDupli});
+if(window.__gs)Object.assign(window.__gs,{dlgTween,animTween,atwTimes,atwMatrix,dlgLoopFix,loopFix,loopPlan,dlgLitSprites,dlgExportSheet,litNormal,litNormalCanvas,litSet,frameCanvas,frameFlat,activeLayer});

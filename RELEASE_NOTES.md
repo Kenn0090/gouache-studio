@@ -1,3 +1,12 @@
+## Gouache Studio 0.98.24
+
+- Animation: **Sweep…** moves an effect's slider from one value to another across the frames, there and back or repeated, at the speed you pick.
+- Animation: **Move a layer across frames** moves, turns, sizes and fades a layer over the frames for you.
+- Animation: a new **Make loop seamless** window with a preview and a jump meter.
+- Animation: **Lit sprites** makes a normal map for every frame so sprites react to lights in game engines.
+- The app warns when it is not using your graphics card (everything would be very slow).
+- Big brushes paint faster on 3D models.
+
 ## Gouache Studio 0.98.23
 
 - Fixed: during a hiccup or with stroke smoothing, paint could land on other parts of the model (across UV borders).

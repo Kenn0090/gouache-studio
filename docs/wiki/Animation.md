@@ -47,6 +47,38 @@ Under the frames is the **Effects** area. Pick **+ Effect ▾** to open the effe
 
 **Erode / Dissolve and Glow** are in the effect list too. Animate Dissolve's Amount from 0 to 100% to make something burn or erode away. **Quick dupli** can step an effect: pick the effect and a slider, and it moves from the first value to the last across the copies.
 
+## Sweep an effect across the frames (0.98.24)
+
+Pick an effect under the frames and press **Sweep…** (next to *New keys*). Choose the **Slider**, the value it goes **From** and **to**, and the **Frames** it runs over (the whole animation to start with).
+- **Moves:** **Start to end**, or **There and back** (for example blur in, then out). **Times** repeats it.
+- **Speed:** **Steady**, **Slow start**, **Slow end**, **Slow at both ends**, or **My curve**: drag the two dots on the graph.
+- The graph shows the value on every frame; click it to see that frame. **▶ Play** plays the animation with the sweep. The canvas shows the sweep while the window is open; **Cancel** puts things back.
+- **Make keyframes** writes ordinary keyframes, so you can still change any of them on its own afterwards. Keys outside the chosen frames are kept.
+
+## Move a layer across frames (0.98.24)
+
+**Tools… › Move a layer across frames…** moves, turns, sizes and fades the picked layer over the frames, so you don't have to place it by hand on each one.
+- Set the **Start** and **End**: **Move x / y** (pixels), **Turn °**, **Size %** and **Opacity %**. Drag the picture in the preview to set where it ends (or, with *Dragging moves: the start*, where it begins). The dots show its path.
+- **Frames**, **Moves** (start to end, or there and back), **Times** and **Speed** work as in the effect sweep. It turns and sizes around **the middle of the layer** or **the middle of the canvas**.
+- If the end frame is past the last frame, the missing frames are added as copies of the last one.
+- Every frame in the range gets its own copy of the layer, placed for that frame. One **Undo** takes it all back. The layer must sit straight in the frame (not inside a folder).
+
+## Make a loop seamless (0.98.24)
+
+**Tools… › Make loop seamless…** (also in the **VFX…** menu) blends the end of the animation into its start so the loop has no jump. It works on the frames you picked with Shift+click, or all of them.
+- **Overlap** (smoothest): the first frames fade in from the last ones, and those last frames are removed, so the animation gets shorter.
+- **Fade into the first frame** keeps the number of frames: the last frames fade towards the first.
+- **Frames to blend** and **Fade** (steady, or slow at both ends). The meter shows how big the jump from the last frame to the first is now and after the fix, and the window plays the seam over and over.
+- Blended frames become one **Loop blend** layer. Tick **Keep the old layers in a hidden folder** to keep a copy of the layers they had.
+
+## Lit sprites: normal maps for every frame (0.98.24)
+
+**Tools… › Lit sprites (normal maps)…** makes a normal map for each frame, so the sprite reacts to lights in the game (Unity's *Sprite-Lit* with a `_NormalMap` secondary texture, Godot's *CanvasTexture* normal, Unreal Paper2D lit sprites).
+- **Edge rounding** and **Rounded shape** give the sprite a rounded, pillow-like form from its outline. **Detail from brightness** and **Detail softness** add the small bumps from the picture's light and dark parts; **Dark parts stick out** turns that round.
+- **Engine:** **Green up** for Unity and Godot, **Green down** for Unreal.
+- The preview lights the frame with a light that follows the mouse. **Show** switches to the normal map or the plain colour, **Ambient** sets how dark the unlit side is, and **▶ Play** plays the frames.
+- **Save normal maps (PNG frames)** saves one normal map per frame. Or tick **Normal-map sheet (lit sprites)** in *File › Export sprite sheet*: it saves a matching `_n.png` sheet with the same layout next to the colour sheet.
+
 ## VFX menu
 
 The **VFX…** menu on the timeline has generators for **Fire**, **Smoke**, **Sparks**, **Explosion**, **Lightning**, **Magic orb**, **Shockwave**, **Rain**, **Snow**, **Blood splat**, **Ripples**, **Slash**, **Impact burst**, **Dust puff**, **Energy beam**, **Bubbles**, **Portal**, **Sparkles** and **Muzzle flash**. The looping ones make frames that loop exactly; Explosion, Shockwave, Blood splat, Slash, Impact burst, Dust puff and Muzzle flash play once. Choose the number of frames, the colours (or pick your own two), and the sliders for that effect (size, turbulence, strength, speed, width, height, lean or wind, amount, softness, glow, flicker and more), with a live preview. Tick **Shape it with the painted frame** to have fire or smoke rise from your own drawing. **Spin this frame** turns the current picture a full circle over the frames you choose. **Make loop seamless** fades the last frames into the first so there is no jump. **Cut this frame into a grid** slices a sheet into frames.
