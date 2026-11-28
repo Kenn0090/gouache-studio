@@ -125,7 +125,9 @@ const SM_RETUNE={
   'Dirty cavities':{gen:{amount:.7}},'Heavy grime':{gen:{amount:.95},rows:{1:{op:.6}}},'Rust streaks':{gen:{amount:.65}},'Rust pits':{gen:{amount:.65}},
   'Dripping grime':{gen:{amount:.62}},'Sand in crevices':{gen:{amount:.95},rows:{1:{op:.6}}},'Hand-painted cavity shade':{gen:{amount:.95},rows:{1:{op:.45}}},
   'Moss in cavities':{gen:{amount:.95},rows:{1:{op:.6}}},'Ground dirt':{gen:{amount:.95}},'Scorch marks':{gen:{amount:.95},rows:{1:{op:.55}}},
-  'Water streaks':{gen:{amount:.95},rows:{1:{op:.5}}}};
+  'Water streaks':{gen:{amount:.95},rows:{1:{op:.5}}},
+  'Workshop · Exposed metal':{gen:{amount:.82}},'Workshop · Leather scuffs':{gen:Object.assign({amount:.92},SM_EDGEWEAR)},
+  'Workshop · Armour edge highlights':{gen:Object.assign({amount:.84},SM_EDGEWEAR)},'Workshop · Damp recesses':{gen:{amount:.72}}};
 function smRetune(o,name){const t=SM_RETUNE[name];if(!t||!o||!o.rows)return o;
   if(t.gen){const r=o.rows.find(r=>r.kind==='gen');if(r)Object.assign(r.p,t.gen);}
   for(const k in t.rows||{}){const r=o.rows[+k],c=t.rows[k];if(!r)continue;if(c.kind&&c.kind!==r.kind){r.kind=c.kind;r.p=Object.assign({},MS_KINDS[c.kind]&&MS_KINDS[c.kind].p?MS_KINDS[c.kind].p():{},c.p||{});}else if(c.p)Object.assign(r.p,c.p);if(c.op!=null)r.op=c.op;if(c.mode)r.mode=c.mode;}
