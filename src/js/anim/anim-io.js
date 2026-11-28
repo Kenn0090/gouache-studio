@@ -66,6 +66,10 @@ const cvsToBlob=(c,type)=>new Promise(r=>c.toBlob(r,type||'image/png'));
 const nextPow2=n=>{let p=1;while(p<n)p*=2;return p;};
 
 /* ---- sprite sheet / flipbook export window ---- */
+/* the frames into the sheet's cells, with edge extrusion */
+function sheetPaint(x,L,get){for(const c of L.cells){const img=get(c.fi),{fw,fh,e}=L;x.drawImage(img,c.x,c.y);
+      if(e>0){x.drawImage(img,0,0,1,fh,c.x-e,c.y,e,fh);x.drawImage(img,fw-1,0,1,fh,c.x+fw,c.y,e,fh);x.drawImage(img,0,0,fw,1,c.x,c.y-e,fw,e);x.drawImage(img,0,fh-1,fw,1,c.x,c.y+fh,fw,e);
+        x.drawImage(img,0,0,1,1,c.x-e,c.y-e,e,e);x.drawImage(img,fw-1,0,1,1,c.x+fw,c.y-e,e,e);x.drawImage(img,0,fh-1,1,1,c.x-e,c.y+fh,e,e);x.drawImage(img,fw-1,fh-1,1,1,c.x+fw,c.y+fh,e,e);}}}
 function dlgExportSheet(){if(!doc.anim){toast('Switch to Animation mode (top right) and make some frames first.');return;}if(!ensureAnimMode())return;stopPlay();
   const A0=A_(),full0=afxRenderAll(A0);let A=A0,full=full0;
   const st={rate:'same',inter:'off',range:-1,tagRows:false,auto:true,cols:0,rows:0,left:'empty',scale:1,pad:0,ext:0,pot:false,holds:false,data:'json'};
@@ -86,9 +90,7 @@ function dlgExportSheet(){if(!doc.anim){toast('Switch to Animation mode (top rig
     return {fw,fh,e,p,cols,rows,cells,W,H,n,lost,groups};}
   function render(){L=layout();sheet.width=L.W;sheet.height=L.H;const x=sheet.getContext('2d');x.clearRect(0,0,L.W,L.H);x.imageSmoothingQuality='high';
     const cache=new Map(),get=fi=>{if(!cache.has(fi))cache.set(fi,scaledCanvas(full[fi],st.scale));return cache.get(fi);};
-    for(const c of L.cells){const img=get(c.fi),{fw,fh,e}=L;x.drawImage(img,c.x,c.y);
-      if(e>0){x.drawImage(img,0,0,1,fh,c.x-e,c.y,e,fh);x.drawImage(img,fw-1,0,1,fh,c.x+fw,c.y,e,fh);x.drawImage(img,0,0,fw,1,c.x,c.y-e,fw,e);x.drawImage(img,0,fh-1,fw,1,c.x,c.y+fh,fw,e);
-        x.drawImage(img,0,0,1,1,c.x-e,c.y-e,e,e);x.drawImage(img,fw-1,0,1,1,c.x+fw,c.y-e,e,e);x.drawImage(img,0,fh-1,1,1,c.x-e,c.y+fh,e,e);x.drawImage(img,fw-1,fh-1,1,1,c.x+fw,c.y+fh,e,e);}}
+    sheetPaint(x,L,get);
     /* the view: sheet scaled to fit, with the cell grid drawn over it */
     const vs=Math.min(1,560/L.W,440/L.H),vw=Math.max(1,Math.round(L.W*vs)),vh=Math.max(1,Math.round(L.H*vs));view.width=vw;view.height=vh;const v=view.getContext('2d');
     v.imageSmoothingQuality='high';v.drawImage(sheet,0,0,vw,vh);v.strokeStyle='rgba(226,164,83,.85)';v.lineWidth=1;
@@ -132,13 +134,16 @@ function dlgExportSheet(){if(!doc.anim){toast('Switch to Animation mode (top rig
     A.tags.length>1?chk('exTagRows','Each tag on its own row',false,v=>{st.tagRows=v;upd();syncGrid();}):null,
     el('div',{class:'frow'},...sel('exScale','Frame size',[[1,'100%'],[.5,'50%'],[.25,'25%']],st.scale,v=>{st.scale=+v;})),
     el('div',{class:'frow'},...numI('exPad','Padding',st.pad,64,v=>{st.pad=v;}),...numI('exExt','Extrude',st.ext,16,v=>{st.ext=v;})),
-    el('div',{class:'chips'},chk('exPot','Power-of-two size',false,v=>{st.pot=v;upd();}),chk('exHolds','Repeat held frames',false,v=>{st.holds=v;upd();syncGrid();})),
+    el('div',{class:'chips'},chk('exPot','Power-of-two size',false,v=>{st.pot=v;upd();}),chk('exHolds','Repeat held frames',false,v=>{st.holds=v;upd();syncGrid();}),chk('exNrm','Normal-map sheet (lit sprites)',false,v=>{st.nrm=v;})),
     el('div',{class:'frow'},...sel('exData','Data file',[['json','JSON (Unity, Godot, Unreal Paper2D, Aseprite format)'],['godot','Godot SpriteFrames (.tres)'],['none','None']],st.data,v=>{st.data=v;})),
     unity,warn,el('div',{class:'frow'},...expBtns));
   const body=el('div',{class:'sheetdlg'},el('div',{class:'sheetleft'},view,info),el('div',{class:'sheetright'},el('div',{class:'sub',text:'Plays from the sheet'}),anim,side));
   render();syncGrid();openDialog({title:'Sprite sheet / flipbook export',body,wide:true,cancelLabel:'Close',onCancel(){clearTimeout(animTimer);}});tick();
   const base=slug(doc.name)+'_sheet';
-  async function exportSheet(){const blob=await cvsToBlob(sheet),r=await deliver(base+'.png',blob);toast(deliveredText(r,'Sprite sheet'));if(!r.ok||st.data==='none')return;
+  async function exportSheet(){const blob=await cvsToBlob(sheet),r=await deliver(base+'.png',blob);toast(deliveredText(r,'Sprite sheet'));
+    if(st.nrm&&r.ok){const ls=litSet(),ns=document.createElement('canvas');ns.width=L.W;ns.height=L.H;const nx=ns.getContext('2d');nx.fillStyle='rgb(128,128,255)';nx.fillRect(0,0,L.W,L.H);nx.imageSmoothingQuality='high';
+      const nc=new Map();sheetPaint(nx,L,fi=>{if(!nc.has(fi))nc.set(fi,scaledCanvas(litNormalCanvas(null,ls,full[fi]),st.scale));return nc.get(fi);});
+      const nb=await cvsToBlob(ns);if(r.desktop&&r.path)await platform.writeFile(r.path.replace(/\.png$/i,'')+'_n.png',new Uint8Array(await nb.arrayBuffer()));else await deliver(base+'_n.png',nb);toast('Saved the normal-map sheet ('+base+'_n.png).');}if(!r.ok||st.data==='none')return;
     const text=st.data==='godot'?godotTres(L,base+'.png',A):sheetJson(L,base+'.png',A),ext=st.data==='godot'?'.tres':'.json',bytes=new TextEncoder().encode(text);
     if(r.desktop&&r.path){await platform.writeFile(r.path.replace(/\.png$/i,'')+ext,bytes);toast('Saved '+r.path+' and its '+ext+' file.');}
     else{const r2=await deliver(base+ext,new Blob([bytes]));toast(deliveredText(r2,'Data file'));}}

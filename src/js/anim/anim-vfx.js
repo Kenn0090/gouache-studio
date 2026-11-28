@@ -353,6 +353,6 @@ function cutFrameGrid(){if(!ensureAnimMode())return;const c=frameCanvas(curFrame
   s.addEventListener('change',()=>{const v=s.value;s.value='';s.blur();
     if(v[0]==='g')dlgVfxGallery(+v.slice(1));
     if(v==='spin')dlgNumber('Spin this frame','How many frames for one full turn?',16,2,256,n=>spinFrames(n,360));
-    if(v==='loop')dlgNumber('Make loop seamless','How many frames should fade between the end and the start?',Math.max(1,Math.min(8,Math.floor((A_().frames.length-1)/4))),1,64,seamlessLoop);
+    if(v==='loop')dlgLoopFix();
     if(v==='cut')cutFrameGrid();});
   const c=document.querySelector('#timeline .tlctrl');const pv=[...c.children].find(x=>x.tagName==='BUTTON'&&x.textContent==='Preview');c.insertBefore(el('button',{class:'btn sm',id:'vfxGalleryBtn',text:'VFX gallery…',onclick:()=>dlgVfxGallery()}),pv||null);c.insertBefore(s,pv||null);})();

@@ -1,6 +1,13 @@
 ## 0.98.24
 
-From Kenn's 0.98.23 painting report.
+From Kenn's note: animate filters across the frames, grow the Animation tab.
+
+- **Sweep an effect across the frames** (`anim/anim-sweep.js`). The **Sweep…** button in the effect settings opens a window: slider, from/to values, frame range, start to end or there and back, repeat count, speed (steady, slow start, slow end, slow at both ends, or a two-handle curve drawn on a graph of the value per frame). It writes ordinary keyframes (`afxSweepKeys`, merged with `afxSweepMerge`, which keeps keys outside the range); the return parts mirror the speed. Keys can now carry `e:'curve'` with `c:[y1,y2]` (a cubic in time). The canvas shows it live; Cancel restores. Test sweep9824.
+- **Move a layer across frames** (`anim/anim-tween.js`, Tools menu). Start and end move/turn/size/opacity, frame range, there and back, repeat, speed, pivot (layer or canvas middle). Each frame in the range gets a new layer drawn with `P.xform` (layer targets have row 0 at the top, like the picture); frames past the end are added as copies of the last. The original layer is kept for undo. The window has its own 2D preview: drag to set the end or start, the path as dots, play and scrub.
+- **Seamless loop window** (`anim/anim-loop.js`), replacing the old number prompt: Overlap (removes frames) or Fade into the first frame (keeps the count), frames to blend, fade speed, a jump meter (last vs first frame, before and after), a playing preview of the seam, and an option to keep the old layers in a hidden folder.
+- **Lit sprites** (`anim/anim-lit.js`): a normal map per frame from the sprite's outline (blurred alpha as a dome, `FS_SPRA`/`FS_SPRN`) plus detail from brightness, green up or down. The window lights the frame with a light that follows the mouse. Saves PNG frames (zip), and the sprite-sheet export can save a matching `_n.png` sheet (`sheetPaint` now paints the cells for both). Test anim9824 (tween, loop, normal directions, export tick).
+
+Also from Kenn's 0.98.23 painting report:
 
 - **A warning when the graphics card is not in use.** Kenn's report showed "Microsoft Basic Render Driver": the browser part of the app could not use the graphics card (usually after a driver crash), so Windows drew everything with the processor, many times slower. The app now says so when it starts (close and reopen it; if it stays, restart the computer; if it keeps happening, update the graphics driver).
 - **Big brushes place their dabs much faster on the model.** With a 130 px brush each dab spent 1.5 ms finding the texels it can reach. The next dab is only a few percent further on, so the lookup is now made for a slightly bigger area and reused while the dabs stay inside it (85 % of dabs reuse it), and big lookups check every second sample. In the test, placing the dabs took about a seventh of the processor time.
