@@ -2,7 +2,7 @@
    look in 3D Paint, and saves them as assets/smart-thumbs/*.webp + previews.json (embedded by scripts/build.mjs).
    Run after `npm run build`:  node scripts/smart-thumbs.cjs   (ONLY=<name> renders just that one) */
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
-const repo=path.resolve(__dirname,'..'),OUT=path.join(repo,'assets/smart-thumbs'),SIZE=256;
+const repo=path.resolve(__dirname,'..'),OUT=process.env.OUT||path.join(repo,'assets/smart-thumbs'),SIZE=256;
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 (async()=>{fs.mkdirSync(OUT,{recursive:true});
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
