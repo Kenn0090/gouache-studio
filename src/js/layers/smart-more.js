@@ -116,8 +116,8 @@ const SM_UNEVEN=['edge','chips','dirt','dust','soot','moss','snow','crud','rust'
 const SM_EDGEWEAR={cavityProtection:.5};
 const SM_RETUNE={
   'Worn edges':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},'Stylized edge chips':{gen:Object.assign({amount:.72},SM_EDGEWEAR)},
-  'Denim abrasion':{gen:Object.assign({amount:.95},SM_EDGEWEAR)},'Scratched edges':{gen:Object.assign({amount:.88},SM_EDGEWEAR),rows:{1:{op:.55}}},
-  'Scuffed edges':{gen:Object.assign({amount:.92},SM_EDGEWEAR),rows:{1:{op:.6}}},'Battle damage':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},
+  'Denim abrasion':{gen:Object.assign({amount:.95},SM_EDGEWEAR)},'Scratched edges':{gen:Object.assign({amount:.72},SM_EDGEWEAR),rows:{1:{kind:'noise',p:{type:'scratches',scale:5,contrast:2,level:.05,seed:9,inv:false},op:.6,mode:'multiply'}}},
+  'Scuffed edges':{gen:Object.assign({amount:.72},SM_EDGEWEAR),rows:{1:{kind:'noise',p:{type:'streaks',scale:7,contrast:1.6,level:.1,seed:13,inv:false},op:.6,mode:'multiply'}}},'Battle damage':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},
   'Blade scratches':{gen:{amount:.85},rows:{0:{kind:'noise',p:{type:'scratches',scale:4,contrast:2.2,level:.05,seed:5,inv:false},op:1}}},
   'Grip wear':{gen:Object.assign({amount:.8},SM_EDGEWEAR)},'Painterly edge highlight':{gen:Object.assign({amount:.95},SM_EDGEWEAR),rows:{1:{op:.5}}},
   'Torn coating':{gen:{amount:.7}},'Gashed paint':{gen:{amount:.62}},
