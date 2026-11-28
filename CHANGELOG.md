@@ -1,3 +1,7 @@
+## 0.98.25
+
+- **Wave scan bake preview:** the model deforms in a single downward-moving, model-space wave while turning through a full orbit. A narrow Fresnel highlight follows the scan and takes its colour from the app accent. The preview does not change the bake result. Choose it in Bake preview, or turn the preview off.
+
 ## 0.98.24
 
 From Kenn's note: animate filters across the frames, grow the Animation tab.
