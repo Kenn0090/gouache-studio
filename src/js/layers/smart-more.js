@@ -108,7 +108,29 @@ SMASK_LIB.push(
   ['Thin parts (thickness)',SM_M(SM_MESH('thick',true))]);
 /* ---- the upgrade of the built-ins (old and new), done each time they are listed so nothing stored changes ---- */
 const SM_UNEVEN=['edge','chips','dirt','dust','soot','moss','snow','crud','rust','scratch'];
-function smMaskUpgrade(m){if(!m||!m.rows)return m;const o=JSON.parse(JSON.stringify(m)),gens=o.rows.filter(r=>r.kind==='gen'&&SM_UNEVEN.includes(r.p&&r.p.g));
+/* (0.98.25, Kenn: "has the smart mask been updated since we retuned the mask builder and curvature?") the curvature reworks of 0.98.2–0.98.14
+   made the generators read edges more gently, so most built-in masks had faded to almost nothing on the Material Preview.
+   Each one is retuned here towards Painter's look (thin edge wear on sharp edges, no wear in cavities, dirt in the cavities, dust on top),
+   measured on the Material Preview (share of the model the mask covers). Only the built-ins: saved smart masks keep their own settings.
+   gen = changes to the first generator row; rows = changes to other rows by their place in the recipe (p: settings, op: opacity, mode). */
+const SM_EDGEWEAR={cavityProtection:.5};
+const SM_RETUNE={
+  'Worn edges':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},'Stylized edge chips':{gen:Object.assign({amount:.72},SM_EDGEWEAR)},
+  'Denim abrasion':{gen:Object.assign({amount:.95},SM_EDGEWEAR)},'Scratched edges':{gen:Object.assign({amount:.88},SM_EDGEWEAR),rows:{1:{op:.55}}},
+  'Scuffed edges':{gen:Object.assign({amount:.92},SM_EDGEWEAR),rows:{1:{op:.6}}},'Battle damage':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},
+  'Blade scratches':{gen:{amount:.85},rows:{0:{kind:'noise',p:{type:'scratches',scale:4,contrast:2.2,level:.05,seed:5,inv:false},op:1}}},
+  'Grip wear':{gen:Object.assign({amount:.8},SM_EDGEWEAR)},'Painterly edge highlight':{gen:Object.assign({amount:.95},SM_EDGEWEAR),rows:{1:{op:.5}}},
+  'Torn coating':{gen:{amount:.7}},'Gashed paint':{gen:{amount:.62}},
+  'Chipped paint':{gen:{amount:.66}},'Chunky paint wear':{gen:{amount:.77}},'Paint chips':{gen:{amount:.85}},
+  'Dirty cavities':{gen:{amount:.7}},'Heavy grime':{gen:{amount:.95},rows:{1:{op:.6}}},'Rust streaks':{gen:{amount:.65}},'Rust pits':{gen:{amount:.65}},
+  'Dripping grime':{gen:{amount:.62}},'Sand in crevices':{gen:{amount:.95},rows:{1:{op:.6}}},'Hand-painted cavity shade':{gen:{amount:.95},rows:{1:{op:.45}}},
+  'Moss in cavities':{gen:{amount:.95},rows:{1:{op:.6}}},'Ground dirt':{gen:{amount:.95}},'Scorch marks':{gen:{amount:.95},rows:{1:{op:.55}}},
+  'Water streaks':{gen:{amount:.95},rows:{1:{op:.5}}}};
+function smRetune(o,name){const t=SM_RETUNE[name];if(!t||!o||!o.rows)return o;
+  if(t.gen){const r=o.rows.find(r=>r.kind==='gen');if(r)Object.assign(r.p,t.gen);}
+  for(const k in t.rows||{}){const r=o.rows[+k],c=t.rows[k];if(!r)continue;if(c.kind&&c.kind!==r.kind){r.kind=c.kind;r.p=Object.assign({},MS_KINDS[c.kind]&&MS_KINDS[c.kind].p?MS_KINDS[c.kind].p():{},c.p||{});}else if(c.p)Object.assign(r.p,c.p);if(c.op!=null)r.op=c.op;if(c.mode)r.mode=c.mode;}
+  return o;}
+function smMaskUpgrade(m,name){if(!m||!m.rows)return m;if(name&&SM_RETUNE[name])m=smRetune(JSON.parse(JSON.stringify(m)),name);const o=JSON.parse(JSON.stringify(m)),gens=o.rows.filter(r=>r.kind==='gen'&&SM_UNEVEN.includes(r.p&&r.p.g));
   if(!gens.length||o.rows.some(r=>r.kind==='filter'))return o;
   for(const r of gens)if(r.p.distort==null)r.p.distort=.35;/* the generator reads the curvature a little off to the side, following a noise */
   o.rows.push(SM_OWN('warp',2.5,{scale:5,seed:11}).row);return o;}
