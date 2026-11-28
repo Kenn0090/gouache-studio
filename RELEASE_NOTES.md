@@ -1,3 +1,7 @@
+## Gouache Studio 0.98.25
+
+- The Baker now has a Wave scan preview: a downward-moving deformation with a narrow accent-coloured rim highlight while the model rotates through a full orbit. The preview is visual only and does not change the baked maps.
+
 ## Gouache Studio 0.98.24
 
 - Animation: **Sweep…** moves an effect's slider from one value to another across the frames, there and back or repeated, at the speed you pick.
