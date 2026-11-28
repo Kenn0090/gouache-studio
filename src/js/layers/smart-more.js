@@ -115,18 +115,18 @@ const SM_UNEVEN=['edge','chips','dirt','dust','soot','moss','snow','crud','rust'
    gen = changes to the first generator row; rows = changes to other rows by their place in the recipe (p: settings, op: opacity, mode). */
 const SM_EDGEWEAR={cavityProtection:.5};
 const SM_RETUNE={
-  'Worn edges':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},'Stylized edge chips':{gen:Object.assign({amount:.72},SM_EDGEWEAR)},
-  'Denim abrasion':{gen:Object.assign({amount:.95},SM_EDGEWEAR)},'Scratched edges':{gen:Object.assign({amount:.72},SM_EDGEWEAR),rows:{1:{kind:'noise',p:{type:'scratches',scale:5,contrast:2,level:.05,seed:9,inv:false},op:.6,mode:'multiply'}}},
+  'Worn edges':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},'Stylized edge chips':{gen:Object.assign({amount:0.73},SM_EDGEWEAR)},
+  'Denim abrasion':{gen:Object.assign({amount:0.94},SM_EDGEWEAR)},'Scratched edges':{gen:Object.assign({amount:.72},SM_EDGEWEAR),rows:{1:{kind:'noise',p:{type:'scratches',scale:5,contrast:2,level:.05,seed:9,inv:false},op:.6,mode:'multiply'}}},
   'Scuffed edges':{gen:Object.assign({amount:.72},SM_EDGEWEAR),rows:{1:{kind:'noise',p:{type:'streaks',scale:7,contrast:1.6,level:.1,seed:13,inv:false},op:.6,mode:'multiply'}}},'Battle damage':{gen:Object.assign({amount:.7},SM_EDGEWEAR)},
-  'Blade scratches':{gen:{amount:.85},rows:{0:{kind:'noise',p:{type:'scratches',scale:4,contrast:2.2,level:.05,seed:5,inv:false},op:1}}},
-  'Grip wear':{gen:Object.assign({amount:.8},SM_EDGEWEAR)},'Painterly edge highlight':{gen:Object.assign({amount:.95},SM_EDGEWEAR),rows:{1:{op:.5}}},
+  'Blade scratches':{gen:{amount:0.66},rows:{0:{kind:'noise',p:{type:'scratches',scale:4,contrast:2.2,level:.05,seed:5,inv:false},op:1}}},
+  'Grip wear':{gen:Object.assign({amount:0.81},SM_EDGEWEAR)},'Painterly edge highlight':{gen:Object.assign({amount:0.8},SM_EDGEWEAR),rows:{1:{op:.5}}},
   'Torn coating':{gen:{amount:.7}},'Gashed paint':{gen:{amount:.62}},
-  'Chipped paint':{gen:{amount:.66}},'Chunky paint wear':{gen:{amount:.77}},'Paint chips':{gen:{amount:.85}},
-  'Dirty cavities':{gen:{amount:.7}},'Heavy grime':{gen:{amount:.95},rows:{1:{op:.6}}},'Rust streaks':{gen:{amount:.65}},'Rust pits':{gen:{amount:.65}},
-  'Dripping grime':{gen:{amount:.62}},'Sand in crevices':{gen:{amount:.95},rows:{1:{op:.6}}},'Hand-painted cavity shade':{gen:{amount:.95},rows:{1:{op:.45}}},
-  'Moss in cavities':{gen:{amount:.95},rows:{1:{op:.6}}},'Ground dirt':{gen:{amount:.95}},'Scorch marks':{gen:{amount:.95},rows:{1:{op:.55}}},
-  'Water streaks':{gen:{amount:.95},rows:{1:{op:.5}}},
-  'Workshop · Exposed metal':{gen:{amount:.82}},'Workshop · Leather scuffs':{gen:Object.assign({amount:.92},SM_EDGEWEAR)},
+  'Chipped paint':{gen:{amount:.66}},'Chunky paint wear':{gen:{amount:.77}},'Paint chips':{gen:{amount:0.85}},
+  'Dirty cavities':{gen:{amount:.7}},'Heavy grime':{gen:{amount:0.87},rows:{1:{op:.6}}},'Rust streaks':{gen:{amount:0.7}},'Rust pits':{gen:{amount:0.7}},
+  'Dripping grime':{gen:{amount:0.7}},'Sand in crevices':{gen:{amount:0.76},rows:{1:{op:.6}}},'Hand-painted cavity shade':{gen:{amount:0.79},rows:{1:{op:.45}}},
+  'Moss in cavities':{gen:{amount:0.58},rows:{1:{op:.6}}},'Ground dirt':{gen:{amount:.95}},'Scorch marks':{gen:{amount:0.92},rows:{1:{op:.55}}},
+  'Water streaks':{gen:{amount:0.96},rows:{1:{op:.5}}},
+  'Workshop · Exposed metal':{gen:{amount:0.84}},'Workshop · Leather scuffs':{gen:Object.assign({amount:0.92},SM_EDGEWEAR)},
   'Workshop · Armour edge highlights':{gen:Object.assign({amount:.84},SM_EDGEWEAR)},'Workshop · Damp recesses':{gen:{amount:.72}}};
 function smRetune(o,name){const t=SM_RETUNE[name];if(!t||!o||!o.rows)return o;
   if(t.gen){const r=o.rows.find(r=>r.kind==='gen');if(r)Object.assign(r.p,t.gen);}
