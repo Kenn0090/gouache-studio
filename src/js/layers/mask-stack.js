@@ -614,7 +614,10 @@ function msSource(r,ctx,depth,ov,L,guard){const P=msProgs(),p=r.p,out=()=>acquir
       void main(){ float a=1.0; if(uHasT==1)a=texture(uT,vUV).a; if(uHasO==1)a*=dot(texture(uO,vUV).rgb,vec3(0.299,0.587,0.114)); o=vec4(vec3(uNeg==1?1.0-a:a),1.0); }`);
     const o=out();run(P_MSALPHA,o,{uT:T&&!T.empty?T.tex:dummy,uHasT:{int:T&&!T.empty?1:0},uO:O&&!O.empty?O.tex:dummy,uHasO:{int:O&&!O.empty?1:0},uNeg:{int:p.inv?1:0}});return {t:o,pooled:true};}
   const lum=(tex,inv)=>{const o=out();run(P.src,o,Object.assign({uKind:{int:0},uT:tex,uNeg:{int:inv?1:0},uSeed:0},ctx.surf));return {t:o,pooled:true};};
-  if(r.kind==='mesh'){let t=msMeshTex(p.k)||msDocMap(p.k,ctx);if(!t)return null;
+  if(r.kind==='mesh'){let t=msMeshTex(p.k)||msDocMap(p.k,ctx),part0=null;
+    /* (0.98.25) no separate edges / creases map (a set with only a Curvature map, like the Material Preview): take that part of the curvature */
+    if(!t&&(p.k==='curvEdge'||p.k==='curvCrease')){t=msMeshTex('curv')||msMeshTex('cv:curv')||msDocMap('curv',ctx);if(t)part0=p.k==='curvEdge'?1:2;}
+    if(!t)return null;
     /* (0.96.1, Kenn: "with controls … like in Painter") balance, contrast and, for curvature, which part */
     if(!P_MSMESH)P_MSMESH=program(`in vec2 vUV; uniform sampler2D uT; uniform int uPart; uniform float uBal; uniform float uCon; uniform int uNeg; uniform float uLo; uniform float uHi; uniform float uGam;
       void main(){ float v=dot(texture(uT,vUV).rgb,vec3(0.299,0.587,0.114)); if(uPart==1)v=clamp((v-0.5)*2.0,0.0,1.0); else if(uPart==2)v=clamp((0.5-v)*2.0,0.0,1.0);
@@ -624,7 +627,7 @@ function msSource(r,ctx,depth,ov,L,guard){const P=msProgs(),p=r.p,out=()=>acquir
     /* (0.98.4, Kenn: "rework the curvature generator, use the baked map better, add the big/medium/small controls") the baked curvature
        goes through the detail bands (big / medium / small) and a width that spreads edges and cavities across seams, before the part is taken */
     if(curvy){const t1=cbGen(t,p,ctx);if(t1)t=t1;if(p.width>0&&p.wide!==false){const w=msWideCurv(t,{width:p.width,wide:true},ctx);if(w)t=w;}}
-    const o=out();run(P_MSMESH,o,{uT:t.tex,uPart:{int:curvy?(p.part==='edges'?1:p.part==='cavities'?2:0):0},uBal:p.bal||0,uCon:p.con||0,uNeg:{int:p.inv?1:0},uLo:p.lo||0,uHi:p.hi==null?1:p.hi,uGam:p.gam||1});return {t:o,pooled:true};}
+    const o=out();run(P_MSMESH,o,{uT:t.tex,uPart:{int:part0||(curvy?(p.part==='edges'?1:p.part==='cavities'?2:0):0)},uBal:p.bal||0,uCon:p.con||0,uNeg:{int:p.inv?1:0},uLo:p.lo||0,uHi:p.hi==null?1:p.hi,uGam:p.gam||1});return {t:o,pooled:true};}
   if(r.kind==='ref'){const o=r._ref&&r._ref.mask&&inDoc(r._ref)?r._ref:(allNodes(doc.root).find(n=>n.name===p.name&&n.mask&&n!==L)||null);if(!o||o===L||(guard||[]).includes(o))return null;r._ref=o;
     if(msHas(o))msUpdate(o,[...(guard||[]),L]);return lum(o.mask.target.tex,p.inv);}
   if(r.kind==='layerref'){const o=allNodes(doc.root).find(n=>n.name===p.name&&isLayer(n)&&n!==L);if(!o)return null;const k=p.map&&doc.maps.includes(p.map)?p.map:'base';
