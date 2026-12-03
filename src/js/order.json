@@ -43,6 +43,7 @@
     "paint/normal-paint",
     "paint/material-brush",
     "ui/layers-panel",
+    "ui/mask-colours",
     "ui/channels-panel",
     "ui/maps-panel",
     "tools/text",
