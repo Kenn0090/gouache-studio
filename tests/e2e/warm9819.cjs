@@ -9,7 +9,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
  const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/warm-up/.test(m.text()))errs.push(m.text());});
  await p.goto('file://'+require('path').resolve(__dirname,'../../dist-web/index.html')+'?debug');await p.waitForTimeout(2500);
  await p.evaluate(()=>__gs.newDoc(300,200,8,[1,1,1],'painting',false));await p.waitForTimeout(300);
- await p.click('#modeTabs [data-mode=p3d]');await p.waitForTimeout(100);
+ await p.click('#modeTabs [data-mode=p3d]',{noWaitAfter:true});await p.waitForTimeout(100);
  const t0=Date.now();let s;while(Date.now()-t0<150000){s=await p.evaluate(()=>({on:__gs.p3r.on,ran:__gs.p3r.warmRan,warm:__gs.p3r.warm}));if(!s.on)break;await p.waitForTimeout(500);}
  await p.waitForTimeout(1500);
  const r=await p.evaluate(()=>{const g=__gs,L=g.doc.active,T=g.mapT(L,'base'),d=g.captureRegionNow(T,0,0,T.w,T.h).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i])n++;

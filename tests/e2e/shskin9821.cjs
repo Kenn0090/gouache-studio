@@ -8,7 +8,7 @@ const {chromium}=require('playwright');let fails=0;const ok=(c,m)=>{console.log(
  await p.route('**/*',r=>r.request().url().startsWith('file:')?r.continue():r.abort());
  await p.goto('file://'+require('path').resolve(__dirname,'../../dist-web/index.html')+'?debug');await p.waitForTimeout(2500);
  await p.evaluate(()=>__gs.newDoc(300,200,8,[1,1,1],'painting',false));await p.waitForTimeout(300);
- await p.click('#modeTabs [data-mode=p3d]');await p.waitForTimeout(2500);const hb=await p.locator('#v3Hit').boundingBox();
+ await p.click('#modeTabs [data-mode=p3d]',{noWaitAfter:true});await p.waitForTimeout(2500);const hb=await p.locator('#v3Hit').boundingBox();
  await p.evaluate(()=>{const g=__gs,s=g.v3s();s.model='sphere';g.v3.mesh=null;Object.assign(s,{envSun:1.3,envI:.6,sunAz:70,sunEl:35});Object.assign(g.v3.cam,{yaw:0,pitch:.15,dist:7,tx:0,ty:0,tz:0});g.v3.mapsDirty=true;g.v3.dirty=true;g.requestRender(true);});
  await p.waitForTimeout(3000);
  const shot=async n=>{await p.waitForTimeout(2500);const buf=await p.screenshot({clip:{x:hb.x+hb.width*.3,y:hb.y+hb.height*.12,width:hb.width*.4,height:hb.height*.76}});
