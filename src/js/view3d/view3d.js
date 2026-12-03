@@ -115,6 +115,7 @@ float hatchPlane(vec2 p,float dark,float breakup,float phase){
   }
   return 1.0-(1.0-a*first)*(1.0-b*second*0.86);
 }
+uniform int uBaseMono;
 vec4 mapSample(sampler2D tex,vec2 uv){vec2 dx,dy;mapGrad(uv,dx,dy);if(uSh==8)return retroSample(tex,uv,dx,dy);return textureGrad(tex,uv,dx,dy);}
 /* (0.98.11, Kenn: an eye shader) the iris sits below a clear cornea: the view bends going in (refraction), the iris is read at its own depth (parallax),
    and the pupil opens and closes by re-mapping the painted iris. uShP = centre x, y, iris radius, pupil; uShQ = depth, refraction, limbal ring, cornea roughness */
@@ -129,7 +130,7 @@ vec2 eyeUV(vec2 uv){ vec2 c=uShP.xy; float R=max(uShP.z,1e-3); vec2 d=uv-c; floa
   gEyeR=r2; gEyeP=pn; vec3 L=normalize(uSun); vec2 Lt=vec2(dot(L,T),dot(L,B)); vec2 dn=d2/max(r2,1e-5);
   gEyeCa=pow(max(dot(dn,-Lt/(length(Lt)+1e-4)),0.0),3.0)*smoothstep(pn,R*0.75,r2)*(1.0-smoothstep(R*0.8,R,r2))*length(Lt);
   return c+d2*(rs/max(r2,1e-5)); }
-void main(){ if(uUseUDIM==1&&any(notEqual(floor(vT),uUDIMTile)))discard; vec2 uv=uUseUDIM==1?fract(vT):vT; if(uSh==19&&uCxR.x>0.5) uv=(floor(uv*uCxR.x)+0.5)/uCxR.x; if(uSh==20) uv=eyeUV(uv); vec2 dUx=dFdx(uv),dUy=dFdy(uv); vec4 b=mapSample(uBase,uv+uPB); float aOp=1.0; if((uHas&64)!=0) aOp=(uHas&512)!=0?mapSample(uOpac,uv+uPO).a:mapSample(uOpac,uv+uPO).r; float a=b.a*aOp;
+void main(){ if(uUseUDIM==1&&any(notEqual(floor(vT),uUDIMTile)))discard; vec2 uv=uUseUDIM==1?fract(vT):vT; if(uSh==19&&uCxR.x>0.5) uv=(floor(uv*uCxR.x)+0.5)/uCxR.x; if(uSh==20) uv=eyeUV(uv); vec2 dUx=dFdx(uv),dUy=dFdy(uv); vec4 b=mapSample(uBase,uv+uPB); if(uBaseMono==1) b=vec4(b.rrr,1.0); /* (0.98.25, Georgian: one-channel maps showed red) a one-channel picture shown on its own */ float aOp=1.0; if((uHas&64)!=0) aOp=(uHas&512)!=0?mapSample(uOpac,uv+uPO).a:mapSample(uOpac,uv+uPO).r; float a=b.a*aOp;
   /* (0.97.15, Kenn) in 3D Paint the model always has a plain grey base material: where the layers (or a black mask) leave it see-through, that grey shows instead of the mesh vanishing; only an Opacity map cuts holes */
   if(uBackdrop==1){ if(uClip==1&&aOp<0.5) discard; a=aOp; } else if(uClip==1&&a<0.5) discard;
   vec3 alb=b.a>1e-5?b.rgb/b.a:vec3(0.0); if(uBackdrop==1) alb=mix(vec3(0.5),alb,b.a);
@@ -625,7 +626,7 @@ function v3MeshU(C,common,it,flip,safeMip=null){const {s,bake,EU,eye,a,e}=C,sg=i
     const ok=k=>T[k]&&(bake||(sg&&(k==='rough'||k==='metal'))||(k==='nfinal'?doc.maps.includes('height')||doc.maps.includes('normal')||!!meshNormalBase():doc.maps.includes(k)));
     if(!bake&&!it.thick&&!it.sh&&doc.meshMaps&&doc.meshMaps.thick)it.thick=doc.meshMaps.thick;
     const mOK=ok('metal')&&!(sg&&ok('spec')),hm=(ok('rough')?1:0)|(mOK?2:0)|(ok('nfinal')?4:0)|(ok('ao')?8:0)|(ok('emis')?16:0)|(ok('opac')?64:0)|(it.thick?128:0)|(ok('spec')&&!mOK?256:0);
-    const U=Object.assign({},common,{uH:T.height&&s.disp?T.height.tex:dummy,uUseUDIM:!!it.udim,uUDIMTile:it.udim?[it.udim.u,it.udim.v]:[0,0],uUseSafeMip:useSafeMip,uBase:base.tex,uRough:ok('rough')?T.rough.tex:dummy,uMetal:mOK?T.metal.tex:ok('spec')?T.spec.tex:dummy,uNrm:ok('nfinal')?T.nfinal.tex:dummy,uAO:ok('ao')?T.ao.tex:dummy,uEmis:ok('emis')?T.emis.tex:dummy,uOpac:ok('opac')?T.opac.tex:dummy,uThick:useSafeMip?safeMip.tex:it.thick?it.thick.tex:dummy,...EU,...shadeUniforms(bake?null:it.sh||v3ShadeOf(doc),C.time),
+    const U=Object.assign({},common,{uH:T.height&&s.disp?T.height.tex:dummy,uUseUDIM:!!it.udim,uUDIMTile:it.udim?[it.udim.u,it.udim.v]:[0,0],uUseSafeMip:useSafeMip,uBase:base.tex,uBaseMono:{int:base.mono?1:0},uRough:ok('rough')?T.rough.tex:dummy,uMetal:mOK?T.metal.tex:ok('spec')?T.spec.tex:dummy,uNrm:ok('nfinal')?T.nfinal.tex:dummy,uAO:ok('ao')?T.ao.tex:dummy,uEmis:ok('emis')?T.emis.tex:dummy,uOpac:ok('opac')?T.opac.tex:dummy,uThick:useSafeMip?safeMip.tex:it.thick?it.thick.tex:dummy,...EU,...shadeUniforms(bake?null:it.sh||v3ShadeOf(doc),C.time),
       uBackdrop:{int:ui.mode==='p3d'?1:0},uWorldNormalView:ui.mode==='p3d'&&!C.mv&&!!s.worldNormalView,uMorph:bake&&bk.fold>0?bk.fold:0,uMorphOff:[it.off||0,0,0],uStudioFill:s.studioFill||0,...lightViewUniforms(),uStudioRim:s.studioRim||0,uLightColor:s.lightColor||[1,1,1],uShadow:dummy,uShadowVP:{m4:m4()},uShadowOn:0,uShadowSoft:1,...common,uHas:{int:hm},uDef:[mapDefault('rough')[0],mapDefault('metal')[0]],uCam:eye,uSun:[Math.cos(e)*Math.sin(a),Math.sin(e),Math.cos(e)*Math.cos(a)],uSunI:C.keyLight,uSkyI:s.skyI,uExpo:s.expo,uTone:{int:toneInt(s)},uMetalView:{int:s.metalView?1:0},uMetalRough:s.metalRough||.25,uBevelMaterial:{int:bevelPreviewOn()&&bvSettings().previewMaterial?1:0},uBevelMetal:bvSettings().previewMetal||0,uBevelRough:bvSettings().previewRough??.25,uUnlit:it.unlit?true:bake?!!v3.bunlit:v3Unlit(),uFlipY:!!flip,uClip:!it.unlit&&!!s.clip});
     /* (0.96.2) per-set pictures win over the shared ones: before, every set was displaced by the active set's height and lost its UDIM tile */
     if(!bake){U.uH=T.height&&s.disp?T.height.tex:dummy;U.uUseH=!!(T.height&&s.disp&&(T===v3.tex?doc.maps.includes('height'):true));U.uUseUDIM=!!it.udim;U.uUDIMTile=it.udim?[it.udim.u,it.udim.v]:[0,0];}
