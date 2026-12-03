@@ -550,7 +550,9 @@ function m4ortho(hw,hh,n,fa){const o=m4();o[0]=1/hw;o[5]=1/hh;o[10]=-2/(fa-n);o[
 /* (0.97.27, Kenn: "the camera has a zoom limit") the zoom range and the near/far cut-off follow the model's size and the zoom, so
    you can go right up to a pore or far out to see a whole scene without the model being sliced */
 function v3ZoomLim(){const r=(v3.mesh&&v3.mesh.radius)||1.5;return [Math.max(1e-4,r*.002),Math.max(50,r*2000)];}
-function v3Clip(){const r=(v3.mesh&&v3.mesh.radius)||1.5,d=v3.cam.dist;return [Math.max(1e-5,Math.min(.02,d*.05)),Math.max(100,(d+r*4)*1.5)];}
+/* (0.98.25, Georgian: F6 "broke my 3D view render", parts of the model cut away) orthographic has no depth shrinking, so zooming in only moves
+   the camera closer: once it was inside the model the near cut-off sliced it. The orthographic cut-offs reach behind the camera instead. */
+function v3Clip(persp){const r=(v3.mesh&&v3.mesh.radius)||1.5,d=v3.cam.dist;if(!persp&&v3s().ortho){const c=v3.cam,off=Math.hypot(c.tx,c.ty,c.tz);return [-(r*4+off),d+r*4+off];}return [Math.max(1e-5,Math.min(.02,d*.05)),Math.max(100,(d+r*4)*1.5)];}
 function v3Zoom(d){const L=v3ZoomLim();return clamp(d,L[0],L[1]);}
 function v3Proj(a,n,fa){if(n===.02&&fa===100){const C=v3Clip();n=C[0];fa=C[1];}const s=v3s();if(s.ortho){const hh=v3.cam.dist*Math.tan(s.fov*Math.PI/360);return m4ortho(hh*a,hh,n,fa);}return m4persp(s.fov*Math.PI/180,a,n,fa);}
 function m4persp(f,a,n,fa){const o=m4(),t=1/Math.tan(f/2);o[0]=t/a;o[5]=t;o[10]=(fa+n)/(n-fa);o[11]=-1;o[14]=2*fa*n/(n-fa);return o;}

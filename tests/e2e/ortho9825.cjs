@@ -1,0 +1,24 @@
+/* 0.98.25 (Georgian: F6 orthographic "broke my 3D view render"): zoomed in, the orthographic camera sits inside the model and the near cut-off sliced it */
+const {chromium}=require('playwright');let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};const R={};
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await (await b.newContext({viewport:{width:1440,height:900}})).newPage();
+ const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')errs.push(m.text().slice(0,200));});
+ await p.addInitScript(()=>{try{localStorage.setItem('gs.p3d',JSON.stringify({size:256,layout:'3d'}));localStorage.setItem('gs.welcome','no');}catch(e){}});
+ await p.route('**/*',r=>r.request().url().startsWith('file:')?r.continue():r.abort());
+ await p.goto('file://'+require('path').resolve(__dirname,'../../dist-web/index.html')+'?debug');await p.waitForTimeout(2500);
+ await p.evaluate(()=>__gs.newDoc(300,200,8,[1,1,1],'painting',false));await p.waitForTimeout(300);
+ await p.click('#modeTabs [data-mode=p3d]',{noWaitAfter:true});await p.waitForTimeout(2500);const hb=await p.locator('#v3Hit').boundingBox();
+ await p.evaluate(()=>{const g=__gs,s=g.v3s();s.model='sphere';g.v3.mesh=null;Object.assign(g.v3.cam,{yaw:0,pitch:.15,dist:7,tx:0,ty:0,tz:0});g.v3.mapsDirty=true;g.v3.dirty=true;g.requestRender(true);});await p.waitForTimeout(3000);
+ const px=async(fx,fy)=>{await p.waitForTimeout(2500);const buf=await p.screenshot({clip:{x:hb.x+hb.width*fx-2,y:hb.y+hb.height*fy-2,width:4,height:4}});return p.evaluate(b64=>new Promise(r=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(2,2,1,1).data;r([d[0],d[1],d[2]]);};im.src='data:image/png;base64,'+b64;}),buf.toString('base64'));};
+ const setCam=async(ortho,dist)=>p.evaluate(([o,d])=>{const g=__gs,s=g.v3s();s.model='sphere';s.ortho=o;Object.assign(g.v3.cam,{yaw:0,pitch:0,dist:d,tx:0,ty:0,tz:0});g.v3.dirty=true;g.requestRender(true);},[ortho,dist]);
+ await setCam(false,7);await p.waitForTimeout(2000);const bg=await px(.03,.5),persp=await px(.5,.5);
+ await setCam(true,7);const o7=await px(.5,.5);
+ await setCam(true,.4);const o04=await px(.5,.5),o04e=await px(.25,.5);
+ const pick=()=>p.evaluate(()=>{const h=document.getElementById('v3Hit'),r=h.getBoundingClientRect();const q=__gs.v3PickAt(h,{clientX:r.left+r.width/2,clientY:r.top+r.height/2});return q?q.pos.map(v=>+v.toFixed(3)):null;});
+ const pk=await pick();await setCam(true,7);await p.waitForTimeout(1500);const pk7=await pick();
+ console.log(JSON.stringify({pk,pk7,bg,persp,o7,o04,o04e,clip:await p.evaluate(()=>__gs.v3Clip?__gs.v3Clip():null)}));
+ ok(pk&&pk7&&pk[2]>0.5&&Math.abs(pk[2]-pk7[2])<0.05,'orthographic zoomed in: the front of the model is hit, as when zoomed out ('+(pk&&pk[2])+' vs '+(pk7&&pk7[2])+')');
+ const diff=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
+ ok(diff(persp,bg)>30,'perspective: the model shows in the middle');
+ ok(diff(o7,bg)>30,'orthographic: the model shows in the middle');
+ ok(diff(o04,bg)>30&&diff(o04e,bg)>30,'orthographic zoomed right in (camera inside the model): still drawn, not sliced away');
+ const bad=errs.filter(e=>!/ERR_FAILED|GPU stall|GL Driver/.test(e));ok(!bad.length,'no page errors '+bad.slice(0,2).join(' | '));await b.close();console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);})();
