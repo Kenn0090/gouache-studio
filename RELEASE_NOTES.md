@@ -1,3 +1,13 @@
+## Gouache Studio 0.98.26
+
+- Fixed: roughness, specular, translucency and other grey maps showed red on the model on big textures.
+- Export presets can pack Specular level, Scattering, Translucency, Fuzz and your own channels.
+- Fixed: zooming in the orthographic view (F6) cut the model away.
+- Masks paint in black and white; picked colours turn grey while a mask is edited.
+- The 2D side of 3D Paint uses the 3D controls: right drag pans, Alt + right drag zooms, Z + click picks the colour.
+- Unity HDRP projects get working HDRP materials instead of pink; Godot puts the Gouache materials on the model.
+- Built-in smart masks retuned so edge wear, dirt and scratches show again.
+
 ## Gouache Studio 0.98.25
 
 - The Baker now has a Wave scan preview: a downward-moving deformation with a narrow accent-coloured rim highlight while the model rotates through a full orbit. The preview is visual only and does not change the baked maps.
