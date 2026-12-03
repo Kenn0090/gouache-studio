@@ -107,7 +107,7 @@ Right-click a material layer › **Instance to sets…** and tick the other text
 ## Layouts
 **3D** shows only the model, **3D + 2D** shows the flat texture beside it, and **2D** shows only the flat texture. You can paint in all of them.
 
-Use the strip at the bottom of the painting area to switch between **3D**, **Split** and **2D**. **UV** overlays the model's UV layout on the flat texture, and **Lit** shows the flat texture with material lighting. In Split, drag the divider to resize the views. The flat texture keeps its own zoom.
+Use the strip at the bottom of the painting area to switch between **3D**, **Split** and **2D**. The flat texture uses the same mouse controls as the model (0.98.26): right or middle drag moves it, **Alt** + left or middle drag moves it, **Alt** + right drag zooms, hold **Z** and click to pick a colour, and **Ctrl** + right / middle drag sets the brush size and hardness / flow and rotation. (With 3D-Coat navigation the flat texture keeps its old controls.) **UV** overlays the model's UV layout on the flat texture, and **Lit** shows the flat texture with material lighting. In Split, drag the divider to resize the views. The flat texture keeps its own zoom.
 
 ![Viewport strip with 3D, Split, 2D, UV and Lit controls.](images/viewport-controls.png)
 

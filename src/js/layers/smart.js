@@ -308,7 +308,7 @@ const SMASK_LIB=[
   ['Frost',SM_M(SM_GEN('dust',.5,.5,.5),SM_IMG('frost-veins',1,false,'multiply',1))],
   ['Fingerprints',SM_M(SM_IMG('fingerprints',1,false,'normal',1))],
   ['Dripping grime',SM_M(SM_IMG('runs-2',1,false,'normal',1),SM_GEN('dirt',.5,.5,.5))]];
-function smaskBuiltins(){return SMASK_BUILTIN.concat(SMASK_LIB).map(([name,mask])=>({id:'mb:'+name,kind:'smask',builtin:true,name,mask:smMaskUpgrade(mask)}));}
+function smaskBuiltins(){return SMASK_BUILTIN.concat(SMASK_LIB).map(([name,mask])=>({id:'mb:'+name,kind:'smask',builtin:true,name,mask:smMaskUpgrade(mask,name)}));}
 
 /* ---- a small picture for the tiles: the bottom material as a ball, the layers above painted on where their
    generators would put them (edges at the rim, cavities low, dust on top, patterns as noise) ---- */

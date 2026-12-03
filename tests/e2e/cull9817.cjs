@@ -8,7 +8,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
  const errs=[];p.on('pageerror',e=>errs.push(e.message));const W=ms=>p.waitForTimeout(ms||200);
  await p.goto('file://'+require('path').resolve(__dirname,'../../dist-web/index.html')+'?debug');await W(2500);
  await p.evaluate(()=>__gs.newDoc(300,200,8,[1,1,1],'painting',false));await W(300);
- await p.click('#modeTabs [data-mode=p3d]');await W(1500);
+ await p.click('#modeTabs [data-mode=p3d]',{noWaitAfter:true});await W(1500);
  await p.evaluate(()=>{const G=__gs;G.v3s().model='plane';G.v3.mesh=null;G.v3.dirty=true;G.requestRender(true);Object.assign(G.v3.cam,{yaw:0,pitch:-1.0});});await W(1200);
  const sl=await p.evaluate(()=>!!document.getElementById('projCullSoft'));ok(sl,'Backface culling has an Edge falloff slider');
  const hb=await p.locator('#v3Hit').boundingBox(),cx=hb.x+hb.width/2,cy=hb.y+hb.height/2;

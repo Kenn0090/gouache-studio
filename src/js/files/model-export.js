@@ -9,13 +9,20 @@
 const TXP_MAPS=[['base','Base colour'],['normal','Normal'],['emis','Emissive']];
 const TXP_GREYS=[['rough','Roughness'],['smooth','Smoothness (1 − roughness)'],['metal','Metallic'],['ao','Ambient occlusion'],['height','Height'],['curv','Curvature'],['opac','Opacity'],['thick','Thickness'],['one','White'],['zero','Black']];
 const TXP_KEY=k=>k==='smooth'?'rough':k;
+/* (0.98.25, Georgian: "I can't export my specular level as a texture channel, nor the SSS") every channel a set can have is offered:
+   Specular level, Scattering, Translucency, Fuzz, Glossiness, your own channels (grey ones in the packing lists, colour ones as colour maps) */
+const TXP_EXTRA_GREY=['specl','gloss','sss','trans','fuzzm','fur',...MAP_USER],TXP_EXTRA_COL=['spec','specc','sssc',...MAP_USER];
+function txGreys(){const out=TXP_GREYS.filter(g=>g[0]!=='one'&&g[0]!=='zero');
+  for(const k of TXP_EXTRA_GREY){const D=MAP_DEFS[k];if(!D||!D.grey||out.some(g=>g[0]===k))continue;if(MAP_USER.includes(k)&&!(doc.maps||[]).includes(k))continue;out.push([k,D.label]);}
+  return out.concat(TXP_GREYS.filter(g=>g[0]==='one'||g[0]==='zero'));}
+function txMaps(){const out=TXP_MAPS.slice();for(const k of TXP_EXTRA_COL){const D=MAP_DEFS[k];if(!D||D.grey||out.some(g=>g[0]===k))continue;if(MAP_USER.includes(k)&&!(doc.maps||[]).includes(k))continue;out.push([k,D.label]);}return out;}
 let txUser=(()=>{try{const a=JSON.parse(localStorage.getItem('gs.texPresets')||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}})();
 function txSave(){try{localStorage.setItem('gs.texPresets',JSON.stringify(txUser));}catch(e){}txInstall();}
 const txNameFn=d=>n=>{const nm=d.naming==='snake'?snake(n):d.naming==='keep'?String(n||'Texture').replace(/\.[a-z0-9]+$/i,'').replace(/[\\/:*?"<>|]+/g,'_'):pascal(n);return (d.pattern||'{name}_{s}').replace('{name}',nm);};
-const txLabelOf=k=>{const g=TXP_GREYS.find(x=>x[0]===k);return g?g[1].replace(/ \(.*\)$/,''):k;};
+const txLabelOf=k=>{const g=txGreys().find(x=>x[0]===k);return g?g[1].replace(/ \(.*\)$/,''):k;};
 /* a saved preset → the form buildTextures reads */
 function txToPreset(d){return {label:'★ '+(d.label||'My preset'),user:d.id,wf:d.wf||undefined,normal:d.normal==='dx'?'dx':'gl',name:txNameFn(d),outs:(d.outs||[]).map(o=>{
-    if(o.kind==='rgb')return {s:o.s,what:(TXP_MAPS.find(x=>x[0]===o.map)||[0,o.map])[1]+(o.alpha==='opac'?' (alpha: opacity)':''),rgb:o.map,a:o.alpha==='opac'?'opac?':undefined};
+    if(o.kind==='rgb')return {s:o.s,what:(txMaps().find(x=>x[0]===o.map)||[0,o.map])[1]+(o.alpha==='opac'?' (alpha: opacity)':''),rgb:o.map,a:o.alpha==='opac'?'opac?':undefined};
     if(o.kind==='grey')return {s:o.s,what:txLabelOf(o.map),grey:o.map};
     const ch=(o.ch||[]).slice(0,o.ch&&o.ch[3]&&o.ch[3]!=='none'?4:3).map(c=>c||'zero');
     return {s:o.s,what:ch.map((c,i)=>'RGBA'[i]+' '+txLabelOf(c).toLowerCase()).join(' · '),ch,need:[...new Set(ch.filter(c=>c!=='one'&&c!=='zero').map(TXP_KEY))]};})};}
@@ -33,9 +40,9 @@ function dlgTexPreset(key){const D=txFromPreset(key),body=el('div',{class:'dlg-g
   const draw=()=>{rows.replaceChildren(...D.outs.map((o,i)=>{const r=el('div',{class:'txprow'});
       const kind=pick([['rgb','Colour map'],['grey','Grey map'],['pack','Packed channels']],o.kind,v=>{o.kind=v;if(v==='rgb'&&!o.map)o.map='base';if(v==='grey'&&!o.map)o.map='rough';if(v==='pack'&&!o.ch)o.ch=['ao','rough','metal','none'];draw();},'File kind');
       const parts=[inp('txp_s'+i,o.s,v=>{o.s=v;},'Suffix (e.g. ORM)'),kind];
-      if(o.kind==='rgb')parts.push(pick(TXP_MAPS,o.map||'base',v=>{o.map=v;},'Map'),...(o.map==='base'?[pick([['none','No alpha'],['opac','Alpha: opacity']],o.alpha||'none',v=>{o.alpha=v;},'Alpha')]:[]));
-      else if(o.kind==='grey')parts.push(pick(TXP_GREYS.filter(g=>g[0]!=='one'&&g[0]!=='zero'),o.map||'rough',v=>{o.map=v;},'Map'));
-      else{o.ch=o.ch||['ao','rough','metal','none'];for(let c=0;c<4;c++)parts.push(el('label',{class:'txpch',text:'RGBA'[c]},pick(c===3?[['none','—'],...TXP_GREYS]:TXP_GREYS,o.ch[c]||(c===3?'none':'zero'),v=>{o.ch[c]=v;},'RGBA'[c]+' channel')));}
+      if(o.kind==='rgb')parts.push(pick(txMaps(),o.map||'base',v=>{o.map=v;},'Map'),...(o.map==='base'?[pick([['none','No alpha'],['opac','Alpha: opacity']],o.alpha||'none',v=>{o.alpha=v;},'Alpha')]:[]));
+      else if(o.kind==='grey')parts.push(pick(txGreys().filter(g=>g[0]!=='one'&&g[0]!=='zero'),o.map||'rough',v=>{o.map=v;},'Map'));
+      else{o.ch=o.ch||['ao','rough','metal','none'];for(let c=0;c<4;c++)parts.push(el('label',{class:'txpch',text:'RGBA'[c]},pick(c===3?[['none','—'],...txGreys()]:txGreys(),o.ch[c]||(c===3?'none':'zero'),v=>{o.ch[c]=v;},'RGBA'[c]+' channel')));}
       parts.push(el('button',{class:'btn sm',text:'×',title:'Remove this file','aria-label':'Remove file '+(i+1),onclick:()=>{D.outs.splice(i,1);draw();}}));
       r.append(...parts);return r;}));};
   draw();

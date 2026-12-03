@@ -9,7 +9,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
  const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto('file://'+require('path').resolve(__dirname,'../../dist-web/index.html')+'?debug');await p.waitForTimeout(2500);
  await p.evaluate(()=>__gs.newDoc(300,200,8,[1,1,1],'painting',false));await p.waitForTimeout(300);
- await p.click('#modeTabs [data-mode=p3d]');await p.waitForTimeout(1500);
+ await p.click('#modeTabs [data-mode=p3d]',{noWaitAfter:true});await p.waitForTimeout(1500);
  await p.evaluate(()=>{Object.assign(__gs.brush,{size:40,hardness:1,opacity:1,flow:1,smoothing:0,pSize:false,tip:null});__gs.doc.active=__gs.layerByName('Paint');});
  const hb=await p.locator('#v3Hit').boundingBox(),cx=hb.x+hb.width/2,cy=hb.y+hb.height/2;
  const stroke=async(mode,mods,n)=>{n=n||20;await p.evaluate(m=>{__gs.prefs.strokeMaps=m;window.__v3rc={};window.__dur=null;if(m==='auto')return;

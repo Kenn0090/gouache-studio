@@ -125,6 +125,12 @@ The Text tool now includes Anton, Bebas Neue, Patrick Hand, Kalam, Libre Baskerv
 A .gouache file also keeps your panel layout, the zoom and place of the view and the current tool, and brings them back when you open it. Preferences › Files has two switches: **Keep my panel layout, zoom and tool in the file when I save** and **Bring that layout back when I open a file that has one**.
 
 
+## Unity HDRP and Godot materials (0.98.26)
+
+- **Unity render pipeline:** the export window reads it from your project (URP, HDRP or Built-in); you can still change it. URP and Built-in get the Gouache looks. **HDRP** gets HDRP's own Lit materials, made by the Gouache script inside Unity: colour, mask map (metal, AO, smoothness), normal and emissive, and **Skin** uses HDRP's subsurface skin when the project has a *Skin* diffusion profile. Toon, Ink and the other drawn looks arrive as plain lit materials in HDRP for now. The materials go onto the model by themselves.
+- **Godot:** with the model exported as **.glb** or **.fbx**, the model is set up to use the Gouache materials straight away (its import settings point each material to its `.tres`). An `.obj` keeps its own `.mtl`.
+- **Your own presets** can pack every channel: Specular level, Glossiness, Scattering, Translucency, Fuzz, Specular colour, Scatter colour and your own channels are in the channel lists.
+
 ## The new looks in Unity, Godot and Unreal
 
 The nine looks added in 0.94.1 (Hologram, Glass, Fur, Iridescent, Car paint, Cloth sheen, Wax / marble glow, Halftone cel and Ink toon) go to the engines with the Gouache shader, like the older looks. Each engine lights its own way, so it is a close match, not identical.

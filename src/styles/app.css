@@ -1958,3 +1958,4 @@ body.m-p3d .lblendrow:has(#lChanLock:not([hidden])){grid-template-columns:minmax
 .aswbox .frow,.atwbox .frow,.lfbox .frow{flex-wrap:wrap;row-gap:6px}
 .atwwrap,.lfwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.atwwrap>.atwbox,.lfwrap>.lfbox{flex:1 1 440px;min-width:0}.atwright{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;max-width:100%}
 .atwright .frow{flex-wrap:nowrap}
+#gl.snavpick{cursor:crosshair}

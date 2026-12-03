@@ -68,6 +68,10 @@ Generators read the texture set's baked curvature and AO. Without a bake they us
 
 **Flatten mask** (right-click the layer) keeps the result as a plain mask and drops the rows.
 
+## Black and white while painting a mask (0.98.26)
+
+While a mask is being edited, the colours switch to **white** (front) and **black** (back), and any colour you choose or pick becomes its grey. Leaving the mask brings your painting colours back. Turn it off in **Preferences** (*Masks: paint in black and white*).
+
 ## Mask mode
 **Alt + click** the mask thumbnail to see the mask on the model in black and white. The bar has **Paint** (nothing paints until it is on), **Box**, **Lasso**, **Polygon** and **ID colour**; see [3D Paint](3D-Paint.md#mask-mode). Painting goes into the selected Paint row, or the top one, or a new one.
 
