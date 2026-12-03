@@ -5,9 +5,11 @@
 const VS_3D=`#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aT; layout(location=3) in vec4 aTan; layout(location=4) in vec3 aD;
 uniform mat4 uVP; uniform float uUVs; uniform sampler2D uH; uniform float uDisp; uniform int uUseH; uniform int uUseUDIM; uniform vec2 uUDIMTile;
-uniform float uMorph; uniform vec3 uMorphOff; uniform float uSnap;
-out vec3 vP; out vec3 vN; out vec2 vT; out vec4 vTan;
+uniform float uMorph; uniform vec3 uMorphOff; uniform float uSnap; uniform int uBakeWave; uniform float uBakeWaveT; uniform float uBakeWaveAmp; uniform float uBakeWaveMinY; uniform float uBakeWaveMaxY;
+out vec3 vP; out vec3 vN; out vec2 vT; out vec4 vTan; out float vBakeWaveY;
 void main(){ vec2 t=aT*uUVs; vec3 p=aP; vec3 nn=aN; if(uUseH==1&&uDisp!=0.0){ float h=textureLod(uH,uUseUDIM==1?fract(t):t,0.0).r-0.5; p+=aD*h*uDisp; }
+  vBakeWaveY=aP.y;
+  if(uBakeWave==1){ float range=max(uBakeWaveMaxY-uBakeWaveMinY,0.001); float height=(aP.y-uBakeWaveMinY)/range; float head=1.08-fract(uBakeWaveT)*1.16; float d=height-head; float pulse=max(1.0-abs(d)/0.075,0.0); p+=aD*(pulse*uBakeWaveAmp); }
   /* (0.55) unfold: the model slides into its flat UV layout (Bake tab review) */
   if(uMorph>0.0){ float k=uMorph*uMorph*(3.0-2.0*uMorph); p=mix(p,vec3((aT.x-0.5)*2.2,(0.5-aT.y)*2.2,0.0)+uMorphOff,k); nn=normalize(mix(aN,vec3(0.0,0.0,1.0),k)); }
   vP=p; vN=nn; vT=t; vTan=aTan; gl_Position=uVP*vec4(p,1.0);
@@ -385,6 +387,9 @@ void main(){ if(uUseUDIM==1&&any(notEqual(floor(vT),uUDIMTile)))discard; vec2 uv
   if(cxRet>0.0){ float bt=max(cxRP.y,2.0); vec3 q=floor(outC*bt+0.5+(retroBayer(gl_FragCoord.xy)-0.5)*cxRP.z)/bt; outC=mix(outC,clamp(q,0.0,1.0),cxRet); }
   o=vec4(outC,1.0); }`;
 const FS_3DLINE=`uniform vec4 uCol; void main(){ o=uCol; }`;
+const FS_3DWAVE=`in vec3 vP; in vec3 vN; in float vBakeWaveY; uniform vec3 uCam; uniform vec3 uBakeWaveColor; uniform float uBakeWaveT; uniform float uBakeWaveMinY; uniform float uBakeWaveMaxY;
+void main(){ vec3 V=normalize(uCam-vP); vec3 N=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(N,V)<0.0)N=-N; float ndv=clamp(dot(N,V),0.0,1.0); float fresnel=pow(1.0-smoothstep(0.0,0.09,ndv),3.0);
+  float range=max(uBakeWaveMaxY-uBakeWaveMinY,0.001); float height=clamp((vBakeWaveY-uBakeWaveMinY)/range,0.0,1.0); float head=1.08-fract(uBakeWaveT)*1.16; float band=1.0-smoothstep(0.0,0.018,abs(height-head)); float intensity=band*fresnel*0.48; if(intensity<0.006)discard; o=vec4(uBakeWaveColor,intensity); }`;
 const VS_UV=`#version 300 es
 layout(location=2) in vec2 aT; uniform vec2 uOrigin; uniform vec2 uExtent; uniform vec2 uViewport; uniform vec2 uShift;
 void main(){ vec2 p=uOrigin+(aT+uShift)*uExtent; gl_Position=vec4(p.x/uViewport.x*2.0-1.0,1.0-p.y/uViewport.y*2.0,0.0,1.0); }`;
@@ -396,7 +401,7 @@ const FS_3DRING=`in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vTan; uniform vec4 
 void main(){ vec3 d=vP-uRing.xyz; float L=length(d),r=uRing.w; if(dot(normalize(vN),uRingN)<-0.15||abs(dot(d,uRingN))>0.85*r) discard;
   float w=max(fwidth(L),1e-7),e=abs(L-r),a=1.0-smoothstep(w*0.6,w*1.6,e),b=1.0-smoothstep(w*1.6,w*3.0,e); if(b<0.01) discard;
   o=vec4(vec3(a),max(a,b*0.55)); }`;
-const P3={mesh:Object.assign(prog3(VS_3D,FS_3D),{decodeOnly:true}),line:prog3(VS_3D,FS_3DLINE),uv:prog3(VS_UV,FS_3DLINE),sel:prog3(VS_3D,FS_3DSEL),ring:prog3(VS_3D,FS_3DRING)};
+const P3={mesh:Object.assign(prog3(VS_3D,FS_3D),{decodeOnly:true}),line:prog3(VS_3D,FS_3DLINE),uv:prog3(VS_UV,FS_3DLINE),sel:prog3(VS_3D,FS_3DSEL),ring:prog3(VS_3D,FS_3DRING),wave:prog3(VS_3D,FS_3DWAVE)};
 
 /* ---- settings (kept in the document) ---- */
 const V3D_DEFAULTS={model:'plane',detail:0,unlit:null,uvs:1,disp:0,paintAlign:'wrap',alignV:2,noBack:true,sunAz:40,sunEl:45,sunI:1,skyI:1,expo:1,bg:'dark',clip:true,wire:false,wireOnly:false,showUV:false,litUV:false,spin:false,fov:40,ortho:false,
@@ -641,7 +646,7 @@ function v3Render(F,flip){const g=v3.gpu;if(!g)return;gl.blendEquation(gl.FUNC_A
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   const {mv,T0,eye}=C,V=m4look(eye,[v3.cam.tx,v3.cam.ty,v3.cam.tz],[0,1,0]),Pm=v3Proj(F.w/F.h,.02,100);if(flip)Pm[5]=-Pm[5];const VP=m4mul(Pm,V);
   if(!tr&&!v3.bunlitBg&&typeof envDrawBg==='function')envDrawBg(F,VP,flip);
-  const common={...SU,uVP:{m4:VP},uUVs:bake?1:(p3.udim||p3.ua?1:s.uvs),uUseUDIM:false,uUDIMTile:[0,0],uH:T0.height&&s.disp?T0.height.tex:dummy,uDisp:s.disp*.3,uUseH:!!(!bake&&T0.height&&s.disp&&doc.maps.includes('height'))};
+  const common={...SU,uVP:{m4:VP},uUVs:bake?1:(p3.udim||p3.ua?1:s.uvs),uUseUDIM:false,uUDIMTile:[0,0],uH:T0.height&&s.disp?T0.height.tex:dummy,uDisp:s.disp*.3,uUseH:!!(!bake&&T0.height&&s.disp&&doc.maps.includes('height')),...(typeof bakePreviewUniforms==='function'?bakePreviewUniforms():{uBakeWave:false,uBakeWaveT:0,uBakeWaveAmp:0,uBakeWaveMinY:-1,uBakeWaveMaxY:1,uBakeWaveColor:[226/255,164/255,83/255]})};
   if(s.wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);}gl.bindVertexArray(g.vao);
   const alphaItems=[],furItems=[];
   for(const it of list){const T=it.T||{},base=T.base||null;if(!base||!it.count)continue;
@@ -653,6 +658,9 @@ function v3Render(F,flip){const g=v3.gpu;if(!g)return;gl.blendEquation(gl.FUNC_A
     const U=v3MeshU(C,common,it,flip,itSafeMip),previewU=BV&&bk.opts?.bevel?.on&&bk.res.normal?.tex===U.uNrm?{...U,uHas:{int:U.uHas.int&~4}}:U,rounded=BV?bevelScreen(BV,g,common,previewU,F):null;
     gl.bindVertexArray(g.vao);useProg(rounded?bevelPreviewProgram():P3.mesh,rounded?{...U,uNrm:rounded.tex}:U);gl.drawElements(gl.TRIANGLES,it.count*3,gl.UNSIGNED_INT,it.start*12);
     if(kd==='fur')furItems.push([it,U]);}
+  if(typeof bakePreviewWaveActive==='function'&&bakePreviewWaveActive()){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(const it of list){if(!it.count)continue;useProg(P3.wave,{...common,uCam:eye});gl.drawElements(gl.TRIANGLES,it.count*3,gl.UNSIGNED_INT,it.start*12);}
+    gl.depthMask(true);gl.disable(gl.BLEND);}
   gl.disable(gl.POLYGON_OFFSET_FILL);
   v3DrawFur(furItems,g);
   if(!wireOnly)studioFloorDraw(C,VP,F,SU);

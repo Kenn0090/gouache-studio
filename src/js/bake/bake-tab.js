@@ -63,6 +63,24 @@ async function bakeHG(L,high,low,step,needCol,whole){const source=high||(bvWidth
 /* where curvature comes from: the shape (default), the baked normal, or the document's normal map */
 function bakeCurvSrc(high){const v=bakeCfg.curvSrc||'mesh';if(v==='normal'&&!high)return 'mesh';if(v==='doc'&&!doc.maps.includes('normal'))return 'mesh';return v;}
 function bakeKinds(ks,high){const kinds=ks.filter(k=>k!=='curv');if(ks.includes('curv')){const src=bakeCurvSrc(high);if(src==='mesh')kinds.push(...(high?['cpos','cnrm']:['mcurv']));else if(src==='normal'&&!kinds.includes('normal'))kinds.push('normal');}return kinds;}
+const BAKE_PREVIEWS=[['off','Off'],['wave','Wave scan']];
+let bakePreviewRun=null;
+function bakePreviewControl(C){return seg(BAKE_PREVIEWS,C.preview||'wave',v=>{C.preview=v;if(bk.busy&&v==='off')bakePreviewStop();},'Bake preview');}
+function bakePreviewWaveActive(){return !!(bakePreviewRun&&bakePreviewRun.mode==='wave'&&bk.busy);}
+function bakePreviewUniforms(){const s=bakePreviewRun;if(!s||s.mode!=='wave'||!bk.busy)return {uBakeWave:false,uBakeWaveT:0,uBakeWaveAmp:0,uBakeWaveMinY:-1,uBakeWaveMaxY:1,uBakeWaveColor:[226/255,164/255,83/255]};
+  const radius=v3.mesh&&v3.mesh.radius||1,t=(performance.now()-s.start)/1000;let accent=[226/255,164/255,83/255];try{const c=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();if(c&&typeof hexRGB==='function')accent=hexRGB(c);}catch(e){}
+  return {uBakeWave:true,uBakeWaveT:(t%7)/7,uBakeWaveAmp:radius*.035,uBakeWaveMinY:s.waveMinY,uBakeWaveMaxY:s.waveMaxY,uBakeWaveColor:accent};}
+function bakePreviewPose(t,base){return {yaw:base.yaw+t*Math.PI*2/7,pitch:base.pitch+Math.sin(t*.42)*.025,dist:base.dist};}
+function bakePreviewStart(){bakePreviewStop();const mode=bakeCfg.preview||'wave';if(mode==='off'||!v3.on||!v3.mesh)return;
+  const base=Object.assign({},v3.cam),radius=v3.mesh.radius||1,start=performance.now(),settings=typeof v3s==='function'?v3s():null;let waveMinY=-radius,waveMaxY=radius;const pos=v3.mesh.pos;
+  if(pos&&pos.length>=3){waveMinY=Infinity;waveMaxY=-Infinity;for(let i=1;i<pos.length;i+=3){waveMinY=Math.min(waveMinY,pos[i]);waveMaxY=Math.max(waveMaxY,pos[i]);}if(!Number.isFinite(waveMinY)||!Number.isFinite(waveMaxY)||waveMaxY-waveMinY<1e-5){waveMinY=-radius;waveMaxY=radius;}}
+  const s={base,mode,start,frame:0,settings,spin:settings&&settings.spin,lastDraw:0,waveMinY,waveMaxY};bakePreviewRun=s;if(settings)settings.spin=false;
+  s.hit=document.getElementById('v3Hit');s.onInput=()=>bakePreviewStop(true);if(s.hit){s.hit.addEventListener('pointerdown',s.onInput,{once:true,capture:true});s.hit.addEventListener('wheel',s.onInput,{once:true,capture:true});}
+  const tick=now=>{if(bakePreviewRun!==s)return;if(!bk.busy||!v3.on||document.hidden){bakePreviewStop();return;}
+    if(now-s.lastDraw>=1000/24){Object.assign(v3.cam,base,bakePreviewPose((now-start)/1000,base));v3.dirty=true;requestRender(true);s.lastDraw=now;}s.frame=requestAnimationFrame(tick);};s.frame=requestAnimationFrame(tick);
+}
+function bakePreviewStop(restore=true){const s=bakePreviewRun;if(!s)return;bakePreviewRun=null;cancelAnimationFrame(s.frame);if(s.hit){s.hit.removeEventListener('pointerdown',s.onInput,true);s.hit.removeEventListener('wheel',s.onInput,true);}
+  if(restore)Object.assign(v3.cam,s.base);if(s.settings)s.settings.spin=!!s.spin;v3.dirty=true;if(v3.on)requestRender(true);}
 /* full bake of maps ks from low-poly L */
 async function runBake(L,ks,opt){opt=opt||{};const C=bakeCfg;if(bk.busy)return;if(typeof lightPreviewStop==='function')await lightPreviewStop();if(bk.busy)return;if(!canFloat){toast('Baking needs 16-bit float support, which this graphics card lacks.');return;}
   if(L.noUV){toast('The low-poly has no UVs: nothing can be baked onto it.');return;}
@@ -75,7 +93,7 @@ async function runBake(L,ks,opt){opt=opt||{};const C=bakeCfg;if(bk.busy)return;i
   const prog={cancelled:false,f:0,msg:'Preparing…',set(f){this.f=f;bakeProgUI();},step(t){this.msg=t;bakeProgUI();}};
   let dlgBar=null;if(!inTab){dlgBar=el('div',{class:'bakebar'},el('div'));const msg=el('p',{class:'note',text:'Preparing…'});prog.set=f=>{dlgBar.firstChild.style.width=(f*100).toFixed(1)+'%';};prog.step=t=>{msg.textContent=t;};
     openDialog({title:'Baking…',body:el('div',{class:'dlg-grid'},msg,dlgBar),okLabel:null,cancelLabel:'Cancel',onCancel(){prog.cancelled=true;}});}
-  bk.busy=true;bk.prog=prog;bk.tiles=0;bakeProgUI();bakeSyncMesh();const t0=performance.now();await tick();
+  bk.busy=true;bk.prog=prog;bk.tiles=0;bakeProgUI();bakeSyncMesh();bakePreviewStart();const t0=performance.now();await tick();
   /* start from a clean slate: the model fills in as tiles finish */
   for(const k in bk.res)disposeTarget(bk.res[k]);for(const k in bk.acc)disposeTarget(bk.acc[k]);bk.res={};bk.acc={};bk.stale.clear();bk.dirty=true;
   const o={bevel:C.bevel?Object.assign({},C.bevel):null,size:doc.w,sizeH:doc.h,ss:C.ss,front:C.front*.02,back:C.back*.02,average:C.average,soften:C.soften||0,cage,match:C.match&&!!high,kinds,gfb:typeof btGFB==='function'&&high?btGFB(C):null,
@@ -84,8 +102,8 @@ async function runBake(L,ks,opt){opt=opt||{};const C=bakeCfg;if(bk.busy)return;i
   try{prog.step('Baking '+ks.map(k=>BAKE_NAMES[k].toLowerCase()).join(', ')+'…');
     const hg=await bakeHG(L,high,low,t=>prog.step(t),kinds.includes('id'),kinds.includes('light'));
     res=await bakeRun(low,high,Object.assign({},o,{hg,acc:bk.acc,skew:bakeSoftMap('skew'),offset:bakeSoftMap('offset'),onTile:(acc,kk)=>bakeShowPartial(acc,kk)}),prog);}
-  catch(e){console.error(e);bk.busy=false;bk.prog=null;if(!inTab)closeDialog();bakeProgUI();toast('The bake failed: '+(e.message||e));return;}
-  bk.busy=false;bk.prog=null;if(!inTab)closeDialog();
+  catch(e){console.error(e);bk.busy=false;bk.prog=null;bakePreviewStop();if(!inTab)closeDialog();bakeProgUI();toast('The bake failed: '+(e.message||e));return;}
+  bk.busy=false;bk.prog=null;bakePreviewStop();if(!inTab)closeDialog();
   if(!res){for(const k in bk.acc)disposeTarget(bk.acc[k]);bk.acc={};for(const k in bk.res)disposeTarget(bk.res[k]);bk.res={};bk.opts=null;bakeProgUI();bakeRefresh();toast('Bake cancelled.');return 'cancelled';}
   for(const k in bk.res)disposeTarget(bk.res[k]);bk.res=res;bk.kinds=ks;bk.opts=o;bk.src={L,low,high};bakeDerive();
   if(!ks.includes(bk.show)&&bk.show!=='material'&&!BK_PAINT[bk.show])bk.show='material';
@@ -468,7 +486,7 @@ function buildBakePanel(){const box=$('#bakeBody');if(!box)return;box.replaceChi
       chk('bkShowCage','Show the cage',bk.showCage,v=>{bk.showCage=v;v3.dirty=true;requestRender();})),
     ...(C.high?[row('High-poly view',(()=>{const g=seg([['off','Off'],['over','See-through'],['only','Only']],hv,v=>setHv(v),'Show the high-poly');g.id='bkShowHigh';return g;})())]:[]),
     makeSlider({id:'bkFront',label:'Front',min:0,max:20,step:.1,value:C.front,fmt:v=>v.toFixed(1)+'%',onInput:v=>{C.front=v;bakeCageDirty();}}).el,makeSlider({id:'bkBack',label:'Back',min:0,max:20,step:.1,value:C.back,fmt:v=>v.toFixed(1)+'%',onInput:v=>{C.back=v;bakeCageFlash();}}).el,
-    chk('bkAvg','Average ray directions',C.average,v=>{C.average=v;bakeCageDirty();}),inf,
+    chk('bkAvg','Average ray directions',C.average,v=>{C.average=v;bakeCageDirty();}),row('Bake preview',bakePreviewControl(C)),note('The preview rotates the model while it bakes. Camera motion does not change the bake results.'),inf,
     bkMats(bkLow())?chk('bkPerMat','Bake each material separately ('+bkMats(bkLow()).length+')',C.perMat!==false,v=>{C.perMat=v;}):null,
     bkMats(bkLow())&&C.perMat!==false?bkMatEyes(C):null];
   /* Output */
