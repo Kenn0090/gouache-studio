@@ -39,7 +39,7 @@ function kbCombo(e){let k=e.key;if(['Control','Shift','Alt','Meta'].includes(k))
   else if(e.code==='BracketLeft')k='[';else if(e.code==='BracketRight')k=']';else if(k==='Delete')k='Del';else if(k===' ')k='Space';else if(k.length===1)k=k.toUpperCase();
   return (e.ctrlKey||e.metaKey?'Ctrl+':'')+(e.shiftKey?'Shift+':'')+(e.altKey?'Alt+':'')+k;}
 function kbHandle(e){const combo=kbCombo(e);if(!combo)return false;
-  if(ui.mode==='p3d'&&typeof v3PickKey==='function'&&combo===v3PickKey()&&v3.on&&v3.hover&&prefs.altPick!==false)return false;/* the pick key belongs to the viewport while the pointer is over the model */
+  if(ui.mode==='p3d'&&typeof v3PickKey==='function'&&combo===v3PickKey()&&(v3.on&&v3.hover||typeof snav!=='undefined'&&snav.hover&&snavOn())&&prefs.altPick!==false)return false;/* the pick key belongs to the viewport while the pointer is over the model */
   let mine=Object.keys(kbUser).find(id=>kbUser[id]===combo);if(!mine&&typeof KB_AUTO!=='undefined')mine=KB_AUTO.find(id=>!(id in kbUser)&&kbDefault(id)===combo);
   if(!mine&&!Object.keys(kbUser).length)return false;
   if(mine==='p3:pick')return false;/* temporary viewport action, handled on key down/up */
