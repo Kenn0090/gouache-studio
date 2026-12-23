@@ -8,10 +8,10 @@ bootStep('panels',()=>{dkInit();syncWsSel();setTimeout(dkReopenPops,500);{const 
 bootStep('document',()=>{newDoc(1024,1024,8,[1,1,1],'Untitled',false);
 updateStatus();requestRender(true);
 refreshMapsUI();});
-bootStep('desktop',()=>{if(platform.isDesktop){setTimeout(()=>checkForUpdates(false),4000);platform.launchFile().then(p=>{if(p){closeWelcome();openPath(p,'open');}});
+bootStep('desktop',()=>{if(platform.isDesktop){setTimeout(()=>checkForUpdates(false),4000);platform.launchFile().then(p=>{if(p){window.__gsOpened=true;/* a file was double-clicked: stay with it instead of the usual start section */closeWelcome();openPath(p,'open');}});
   /* (0.58) a document opened from Explorer while the app runs arrives here, and opens as another tab */
   if(typeof TAURI!=='undefined'&&TAURI&&TAURI.event)TAURI.event.listen('gs-open-file',e=>{if(e&&e.payload){closeWelcome();openPath(e.payload,'open');}});}});
-window.__gsStage='ready';bootDone();
+window.__gsStage='ready';window.__gsBooted=true;bootDone();
 /* the 3D Paint shelf lists (materials, decals, environments) are only drawn when 3D Paint is first opened (ensureP3Lists): drawing their pictures at start-up took seconds */
 let p3ListsDone=false;function ensureP3Lists(){if(p3ListsDone)return;p3ListsDone=true;for(const f of [renderMats,renderDecals,renderEnvs]){try{f();}catch(e){console.error('lists',e);}}}
 bootStep('lists',()=>{renderTextures();renderHistory();renderMatEd();if(!matLib.loaded)matLoad();if(!dc.loaded)dcLoad();/* the saved lists load now; their pictures are drawn later */});
@@ -109,3 +109,4 @@ if(window.__gs)Object.assign(window.__gs,{vpOpen,vpRender,rtOpts,rtDenoised});
 if(window.__gs)Object.assign(window.__gs,{swUsable,uvmBuild,swBaseR,swWpt,swDab,uvmPos,swSegOk});
 if(window.__gs)Object.assign(window.__gs,{afxSweepKeys,afxSweepMerge,dlgSweep,afxAdd,afxList,afxValue,afxEase,quickDupli});
 if(window.__gs)Object.assign(window.__gs,{dlgTween,animTween,atwTimes,atwMatrix,dlgLoopFix,loopFix,loopPlan,dlgLitSprites,dlgExportSheet,litNormal,litNormalCanvas,litSet,frameCanvas,frameFlat,activeLayer});
+if(window.__gs)Object.assign(window.__gs,{arwAdd,arwAddCel,arwDelCel,arwDelete,arwSet,arwMove,arwOf,arwCel,arwIndex,arwPick,arwEye,arwRows,arwUnrow,acp,animCopyFrames,animPasteFrames,deleteFrames,duplicateFrames,addFrame,duplicateFrame,deleteFrame,showFrame,animShareLayer,frameLayer,frameOwnFlat,buildOnion,onionNow:()=>({t:onionT,f:onionF}),cmdDelete,cmdMerge,cmdGroup,putFrames,newFrame,drawView});

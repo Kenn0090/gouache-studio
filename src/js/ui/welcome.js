@@ -11,8 +11,13 @@ const welcomeOn=()=>!prefs.noWelcome;
 const WELCOME_MODES=[['paint','2D Paint','Paint textures on a flat canvas; the 3D preview is optional','▨'],['photo','Photo','Edit photos like Lightroom','◑'],['p3d','3D Paint','Paint directly on a model with texture sets and materials','◈'],['anim','Animation','Flipbooks and sprite sheets','▶'],
   ['bake','Bake','Bake maps from a high-poly model','◎'],['convert','Convert','Normal, height, AO and more from a photo','◐'],['brush','Brush','Draw your own brush tips','✎']];
 /* (0.98.11, Kenn: maximising the window while it opened in 3D Paint left a black, half-drawn window) wait until the window has stopped changing size, say what is loading, let it paint, then switch */
-function welcomeStartMode(m){let last='',same=0,n=0;const lab=(WELCOME_MODES.find(x=>x[0]===m)||[m,m])[1];
-  const go=()=>{if(ui.mode!=='paint')return;try{toast('Opening '+lab+'…');}catch(e){}requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>{if(ui.mode==='paint')setMode(m);},60)));};
+/* (0.98.27, Kenn: "start in 2D paint and then freeze before loading over there") the start-up screen stays until the chosen section is really
+   there: it waits for the graphics programs (progsReady, its bar keeps moving), switches behind the screen, and done() lifts it after the first
+   picture of the section has been drawn */
+function welcomeStartMode(m,done){let last='',same=0,n=0;const lab=(WELCOME_MODES.find(x=>x[0]===m)||[m,m])[1],msg=document.querySelector('#splash .spmsg');if(msg)msg.textContent='Opening '+lab+'…';
+  const after=k=>k?requestAnimationFrame(()=>after(k-1)):done&&done(),t0=performance.now();
+  const go=()=>{if(ui.mode!=='paint'||window.__gsOpened){after(1);return;}if(!progsReady()&&performance.now()-t0<P3R_PROGS){setTimeout(go,60);return;}
+    requestAnimationFrame(()=>setTimeout(()=>{try{if(ui.mode==='paint'&&!window.__gsOpened)setMode(m,true);}catch(e){console.error('start in '+m,e);}after(3);},0));};
   const poll=()=>{const cur=innerWidth+'x'+innerHeight+'@'+screenX+','+screenY;same=cur===last?same+1:0;last=cur;n++;if(same>=3||n>30)go();else setTimeout(poll,150);};poll();}
 function welcomeGo(m,remember){if(remember){prefs.startMode=m;savePrefs();}closeWelcome();if(ui.mode!==m)setMode(m);}
 function closeWelcome(){const w=document.getElementById('welcome');if(w){w.remove();if(typeof aiOfferOnce==='function')setTimeout(aiOfferOnce,700);}document.removeEventListener('keydown',welcomeKey,true);}
@@ -44,8 +49,10 @@ async function showWelcome(){closeWelcome();
     recentBox.replaceChildren(...(list.length?list.slice(0,8).map(r=>recentItem(r,()=>{closeWelcome();openRecent(r.path);})):[el('p',{class:'note',text:'Files you open or save appear here.'})]));}}
 /* after loading: fade the splash out, then the welcome screen */
 function bootDone(){const s=document.getElementById('splash');const go=()=>{if(s){s.classList.add('out');setTimeout(()=>s.remove(),400);}};
-  const t0=window.__gsT0||0,wait=Math.max(0,700-(performance.now()-t0));setTimeout(go,wait);
+  const t0=window.__gsT0||0,wait=Math.max(0,700-(performance.now()-t0));
   const test=/[?&]debug\b/.test(location.search);
   /* the section picked with "Always start in" */
-  if(!test&&prefs.startMode&&prefs.startMode!=='paint'&&WELCOME_MODES.some(x=>x[0]===prefs.startMode))setTimeout(()=>welcomeStartMode(prefs.startMode),wait+20);if(!test&&!prefs.setupDone){setTimeout(()=>showSetup(true),wait+50);return;}applyLevel();if(test?/[?&]welcome\b/.test(location.search):welcomeOn())setTimeout(showWelcome,wait+50);}
+  const other=!test&&prefs.setupDone&&prefs.startMode&&prefs.startMode!=='paint'&&WELCOME_MODES.some(x=>x[0]===prefs.startMode);
+  const then=()=>{go();if(!test&&!prefs.setupDone){setTimeout(()=>showSetup(true),50);return;}if(test?/[?&]welcome\b/.test(location.search):welcomeOn())setTimeout(showWelcome,50);};
+  if(test||prefs.setupDone)applyLevel();if(other)setTimeout(()=>welcomeStartMode(prefs.startMode,then),20);else setTimeout(then,wait);}
 Object.assign(actions,{welcome:()=>showWelcome(),examples:()=>showWelcome()});

@@ -202,7 +202,7 @@ function copySel(merged){if(preview){toast('Apply or cancel the open filter firs
   const r=sel.active&&sel.bb?sel.bb:fullRect(),w=r[2]-r[0],h=r[3]-r[1];if(w<=0||h<=0)return false;
   if(clip)disposeTarget(clip.t);const t=makeTarget(w,h,doc.depth,false);
   run(P.cropsel,t,{uSrc:s.t.tex,uSel:sel.t.tex,uOff:[r[0],r[1]],uUseSel:sel.active});
-  clip={t,x:r[0],y:r[1],w,h,marker:'gouache-studio-clip:'+Date.now()};toast((merged?'Copied merged ':'Copied ')+w+' × '+h+'.');return true;}
+  clip={t,x:r[0],y:r[1],w,h,marker:'gouache-studio-clip:'+Date.now()};acp.last=false;toast((merged?'Copied merged ':'Copied ')+w+' × '+h+'.');return true;}
 function cutSel(){if(!copySel(false))return false;clearLayer();return true;}
 function pasteClip(){if(!clip){toast('Nothing has been copied yet.');return;}if(preview){toast('Apply or cancel the open filter first.');return;}
   const L=newLayerObj('Pasted');run(P.shift,L.target,{uSrc:clip.t.tex,uOff:[clip.x,clip.y],uWrap:false,uOutside:[0,0,0,0]});
@@ -220,7 +220,7 @@ function layerViaSel(cut){const et=editTarget();if(!et||et.isMask||!isLayer(et.n
   pushUndo({label:cut?'Layer via cut':'Layer via copy',refs:[...new Set([...layersOfSnap(before),...layersOfSnap(after)])],snaps:steps.flatMap(s=>[s.b,s.a]),
     undo(){restoreTree(before);for(const s of steps)restoreRegion(s.b,mapT(src,s.k),x,y);},redo(){restoreTree(after);for(const s of steps)restoreRegion(s.a,mapT(src,s.k),x,y);}});
   changedAll();}
-document.addEventListener('copy',e=>{if(isTypingTarget(e.target))return;e.preventDefault();if(copySel(false)&&e.clipboardData)e.clipboardData.setData('text/plain',clip.marker);});
-document.addEventListener('cut',e=>{if(isTypingTarget(e.target))return;e.preventDefault();if(cutSel()&&e.clipboardData)e.clipboardData.setData('text/plain',clip.marker);});
+document.addEventListener('copy',e=>{if(isTypingTarget(e.target))return;e.preventDefault();if(acpCopyWanted()){animCopyFrames(false,e.clipboardData);return;}if(copySel(false)&&e.clipboardData)e.clipboardData.setData('text/plain',clip.marker);});
+document.addEventListener('cut',e=>{if(isTypingTarget(e.target))return;e.preventDefault();if(acpCopyWanted()){animCopyFrames(true,e.clipboardData);return;}if(cutSel()&&e.clipboardData)e.clipboardData.setData('text/plain',clip.marker);});
 function isTypingTarget(t){const tag=((t&&t.tagName)||'').toLowerCase();return (tag==='input'&&!['range','checkbox','radio','button'].includes(t.type))||tag==='select'||tag==='textarea'||(t&&t.isContentEditable)||!modal.hidden;}
 function writeClipMarker(){try{if(clip&&navigator.clipboard)navigator.clipboard.writeText(clip.marker).catch(()=>{});}catch(e){}}

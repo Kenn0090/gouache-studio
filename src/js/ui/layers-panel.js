@@ -72,7 +72,7 @@ function renderLayers(){
     eye.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.stopPropagation();e.preventDefault();eyeSweep(n,eye);});
     eye.addEventListener('click',e=>{e.stopPropagation();if(e.detail!==0)return;/* keyboard: Enter or Space */n.visible=!n.visible;renderLayers();requestRender(true);});
     const meta=[];if(grp){meta.push(n.mode<0?'pass':MODES[n.mode]);const om=doc.maps.length>1&&ui.mode!=='anim'?onlyMapOf(n):null;if(om)meta.push(MAP_SHORT[om]);}else{const mm=mapModeOf(n,doc.map);if(mm!==(doc.map==='base'?0:MAP_DEFS[doc.map].blend))meta.push(MODES[mm].replace(' (Add)',''));}
-    if(n.shared)meta.unshift('every frame');if(n.text)meta.unshift('text');if(n.grad)meta.unshift('gradient');if(n.shape)meta.unshift('shape');if(n.fill)meta.unshift('fill');if(n.array&&n.array.on!==false)meta.unshift('array');if(mapOpacityOf(n,doc.map)<1)meta.push(Math.round(mapOpacityOf(n,doc.map)*100)+'%');if(n.lockAll)meta.push('locked');else{if(n.lockPx)meta.push('pixels locked');if(n.lockPos)meta.push('position locked');if(n.lockAlpha)meta.push('lock alpha');}
+    if(n.shared)meta.unshift(arwOf(n)?'timeline':'every frame');if(n.text)meta.unshift('text');if(n.grad)meta.unshift('gradient');if(n.shape)meta.unshift('shape');if(n.fill)meta.unshift('fill');if(n.array&&n.array.on!==false)meta.unshift('array');if(mapOpacityOf(n,doc.map)<1)meta.push(Math.round(mapOpacityOf(n,doc.map)*100)+'%');if(n.lockAll)meta.push('locked');else{if(n.lockPx)meta.push('pixels locked');if(n.lockPos)meta.push('position locked');if(n.lockAlpha)meta.push('lock alpha');}
     /* which maps this layer has something in (so a layer painted only in Height is easy to find) */
     if(n.fx){meta.length=0;const mm=mapModeOf(n,n.fx.map==='all'?'base':n.fx.map);if(mm)meta.push(MODES[mm].replace(' (Add)',''));if(mapOpacityOf(n,doc.map)<1)meta.push(Math.round(mapOpacityOf(n,doc.map)*100)+'%');
       meta.unshift(n.fx.stack.filter(it=>it.on!==false).map(fxItemTitle).join(', ')||'no filters');if(doc.maps.length>1)meta.push(n.fx.map==='all'?'All maps':MAP_SHORT[n.fx.map]);}
@@ -212,7 +212,7 @@ function insertPoint(){if(insertAt)return [insertAt.parent,insertAt.index];const
 function cmdNewGreyMaterial(){const from=hist.undo.length;cmdNewFillLayer();const L=doc.active;if(L&&L.fill&&!L.mask){cmdAddMask(1);L.editMask=true;renderLayers();}undoMerge(from,'New layer');}
 function cmdAddLayer(name){const L=newLayerObj(name);structOp('New layer',()=>{const [p,i]=insertPoint();insertNode(L,p,i);selectOnly(L);});return L;}
 function cmdNewGroup(){const G=newGroupObj();structOp('New group',()=>{const [p,i]=insertPoint();insertNode(G,p,i);selectOnly(G);});}
-function cmdGroup(){const tops=topSelected();if(!tops.length)return;
+function cmdGroup(){if(arwGuard('group'))return;const tops=topSelected();if(!tops.length)return;
   structOp('Group layers',()=>{const top=tops[tops.length-1],p=top.parent,G=newGroupObj();insertNode(G,p,p.children.indexOf(top)+1);for(const n of tops){detachNode(n);insertNode(n,G);}selectOnly(G);});
   toast('Grouped '+tops.length+' item'+(tops.length===1?'':'s')+'.');}
 function cmdUngroup(){const G=doc.active;if(!G||G.type!=='group'){toast('Select a group to ungroup.');return;}
@@ -226,7 +226,7 @@ function cloneNode(n){if(n.type==='layer'&&n.fx){const L=newFxLayerObj(n.name+' 
   const G=newGroupObj(n.name+' copy');G.mapOpacities=Object.assign({},n.mapOpacities);Object.assign(G,{opacity:n.opacity,mode:n.mode,visible:n.visible,open:n.open,mask:cloneMask(n.mask)});for(const c of n.children){const cc=cloneNode(c);cc.name=c.name;insertNode(cc,G);}return G;}
 function cmdDuplicate(){const tops=topSelected();if(!tops.length)return;
   structOp('Duplicate',()=>{const clones=[];for(const n of tops){const c=cloneNode(n);if(n.text3d)c.text3d=JSON.parse(JSON.stringify(n.text3d));if(n.path){pathEnsure(n);c.paths=pathCopy(n.paths);c.pathCur=n.pathCur;c.path=c.paths[c.pathCur];c._pathSamples=n._pathSamples;}insertNode(c,n.parent,n.parent.children.indexOf(n)+1);clones.push(c);}doc.sel=new Set(clones);doc.active=clones[clones.length-1];});if(doc.active?.path)buildBrushPanel();}
-function cmdDelete(){const tops=topSelected();if(!tops.length)return;
+function cmdDelete(){if(arwGuard('delete'))return;const tops=topSelected();if(!tops.length)return;
   const remaining=allLayers().filter(L=>!tops.some(t=>t===L||isAncestor(t,L)));
   /* (0.95.6, Kenn: "I should be able to delete all layers and there should always be a default material or canvas") deleting the
      last layers leaves a fresh default in their place, in the same undo step: a grey Base material in 3D Paint, a plain canvas in Paint */
@@ -269,7 +269,7 @@ function cmdMergeGroup(){const G=doc.active;if(!G||G.type!=='group')return;
 function cmdMergeSelected(){const tops=topSelected();if(tops.length<2)return;
   const M=mergedLayer('Merged',tops);
   structOp('Merge layers',()=>{const top=tops[tops.length-1],p=top.parent;insertNode(M,p,p.children.indexOf(top)+1);for(const n of tops)detachNode(n);selectOnly(M);});}
-function cmdMerge(){const tops=topSelected();if(tops.length>1)cmdMergeSelected();else if(doc.active&&doc.active.type==='group')cmdMergeGroup();else cmdMergeDown();}
+function cmdMerge(){if(arwGuard('merge'))return;const tops=topSelected();if(tops.length>1)cmdMergeSelected();else if(doc.active&&doc.active.type==='group')cmdMergeGroup();else cmdMergeDown();}
 function hiddenNodes(g,out){for(const n of g.children){if(!n.visible)out.push(n);else if(n.type==='group')hiddenNodes(n,out);}return out;}
 function cmdMergeVisible(){const M=mergedLayer('Merged',doc.root.children);
   structOp('Merge visible',()=>{const hid=hiddenNodes(doc.root,[]);for(const n of hid)detachNode(n);doc.root.children=[];hid.forEach(n=>insertNode(n,doc.root));insertNode(M,doc.root);selectOnly(M);});
@@ -353,7 +353,7 @@ function layerMenu(e,n){const pop=$('#menuPop');closeMenu();const lay=isLayer(n)
   }
   items.push(...fly('Convert',G.conv),...fly('Smart material',G.smart),...fly(ui.mode==='paint'?'Send to 3D Paint':'Send to',G.send));
   if(!anim)items.push(sep(),it('New fill layer',cmdNewFillLayer));
-  if(anim&&isLayer(n)&&n.parent&&n.parent.frame)items.push(sep(),it(n.shared?'Shown in every frame ✓ (make separate)':'Show in every frame',()=>animShareLayer(n,!n.shared)),...(n.shared?[it('Delete from every frame',()=>animDeleteShared(n))]:[]));
+  if(anim&&isLayer(n)&&n.parent&&n.parent.frame)items.unshift(...arwLayerItems(n,it),sep());/* (0.98.27, Kenn: he could not find it) at the very top */
   items.push(sep(),it(grp?'Ungroup':'Group into folder',grp?cmdUngroup:cmdGroup,grp?'Ctrl+Shift+G':'Ctrl+G'),it('Duplicate',cmdDuplicate,'Ctrl+J'),it('Clear layer contents',cmdClearLayer,kbKeyOf('clearContents'),!lay||lockedPx(n)),it(grp?'Merge group':'Merge down',cmdMerge,'Ctrl+E'),it('Delete',cmdDelete,'Del'));
   {const o=[];for(const x of items){const s=x.classList&&x.classList.contains('msep');if(s&&(!o.length||o[o.length-1].classList.contains('msep')))continue;o.push(x);}items.length=0;items.push(...o);}
   flyHide();pop.replaceChildren(...items);pop.hidden=false;

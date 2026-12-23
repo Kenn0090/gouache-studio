@@ -1,3 +1,11 @@
+## Gouache Studio 0.98.27
+
+- Animation: copy, cut and paste whole frames. Shift+click a range, then Ctrl+C and Ctrl+V; right-click a frame for more.
+- Animation: **+ Layer…** adds a background behind (or a foreground in front of) all frames. It can stay still, or loop its own drawings, like swaying grass.
+- Animation: **Ctrl+Shift+D** adds a blank frame after the current one.
+- Animation: right-click a layer › **Show on all frames**. The onion skin now shows on top of a background.
+- Starting in 3D Paint goes straight there; the 2D page no longer shows and freezes first.
+
 ## Gouache Studio 0.98.26
 
 - Fixed: roughness, specular, translucency and other grey maps showed red on the model on big textures.

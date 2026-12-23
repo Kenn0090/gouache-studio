@@ -9,6 +9,7 @@ const p3r={el:null,on:false,t0:0,good:0,last:0,raf:0,ms:false,pos:false,dirty0:t
 const P3R_GOOD=12,P3R_MAX=120000;const p3rFrame=()=>window.__p3rFrame||150;/* ms: a frame drawn faster counts as smooth */
 function p3ReadySteps(){return [
   ['The model',()=>!v3.on||!!(v3.mesh&&v3.gpu)],
+  ['The 3D view',()=>p3r.progs],
   ['Mask and material shaders',()=>p3r.ms],
   ['Position maps',()=>p3r.pos],
   ['A test stroke',()=>p3r.warm==='done'],
@@ -25,7 +26,7 @@ function p3ReadyEls(){if(p3r.el)return p3r.el;
 function p3ReadyKey(e){if(p3r.on){e.preventDefault();e.stopImmediatePropagation();}}
 function p3ReadyNeeded(){if(prefs.p3Ready===false)return false;if(typeof navigator!=='undefined'&&navigator.webdriver&&!window.__p3Ready)return false;return true;}
 function p3ReadyShow(why){if(!p3ReadyNeeded()||ui.mode!=='p3d')return;const b=p3ReadyEls();b.querySelector('.p3r-why').textContent=why||'';
-  p3r.why=why||'';p3r.t0=performance.now();p3r.good=0;p3r.last=0;p3r.ms=false;p3r.pos=false;p3r.warm=null;p3r.w=null;p3r.warmRan=0;b.querySelector('.p3r-skip').hidden=true;
+  p3r.why=why||'';p3r.t0=performance.now();p3r.good=0;p3r.last=0;p3r.shown=0;p3r.progs=false;p3r.ms=false;p3r.pos=false;p3r.warm=null;p3r.w=null;p3r.warmRan=0;b.querySelector('.p3r-skip').hidden=true;
   if(!p3r.on){p3r.on=true;b.hidden=false;window.addEventListener('keydown',p3ReadyKey,true);window.addEventListener('keyup',p3ReadyKey,true);}
   cancelAnimationFrame(p3r.raf);p3r.raf=requestAnimationFrame(p3ReadyTick);p3ReadyPaint();}
 function p3ReadyEnd(how){if(!p3r.on)return;if(p3r.w)p3ReadyWarmEnd();p3r.on=false;cancelAnimationFrame(p3r.raf);if(p3r.el)p3r.el.hidden=true;
@@ -63,6 +64,8 @@ async function p3WarmUndo(n){let g=6;while(hist.undo.length>n&&g-->0&&!stroke){c
 function p3ReadyWarmEnd(){const w=p3r.w;p3r.w=null;p3r.warm='done';if(!w||w.step===0)return;try{if(v3.mstroke)meshUp();}catch(e){}if(w.op!==undefined)brush.opacity=w.op;
   if(w.u0!=null)p3WarmUndo(w.u0).then(()=>{hist.redo=w.redo;if(typeof renderHistory==='function')try{renderHistory();}catch(e){}});if(typeof brushLineAnchor!=='undefined')brushLineAnchor=w.anchor;if(typeof renderHistory==='function')try{renderHistory();}catch(e){}v3.dirty=true;requestRender(true);}
 function p3ReadyTick(t){if(!p3r.on)return;if(ui.mode!=='p3d'){p3ReadyEnd('left');return;}
+  /* (0.98.27) first let this screen show, then wait for the card's driver without blocking the page */
+  if(!p3r.progs){if(++p3r.shown>2&&(progsReady()||t-p3r.t0>P3R_PROGS))p3r.progs=true;p3ReadyPaint();if(t-p3r.t0>5000)p3r.el.querySelector('.p3r-skip').hidden=false;if(p3r.progs)requestRender(true);p3r.raf=requestAnimationFrame(p3ReadyTick);return;}
   const dt=p3r.last?t-p3r.last:0;p3r.last=t;const busy=(typeof busyJobs!=='undefined'&&busyJobs.size)||(typeof loadDepth!=='undefined'&&loadDepth>0);
   const worked=p3ReadyWork();
   /* a smooth frame: drawn quickly with nothing left to build */
@@ -71,6 +74,13 @@ function p3ReadyTick(t){if(!p3r.on)return;if(ui.mode!=='p3d'){p3ReadyEnd('left')
   const all=p3ReadyPaint(),el0=t-p3r.t0;if(el0>5000&&p3r.el)p3r.el.querySelector('.p3r-skip').hidden=false;
   if(all||el0>P3R_MAX){p3ReadyEnd(all?'ready':'timeout');return;}
   p3r.raf=requestAnimationFrame(p3ReadyTick);}
+/* (0.98.27, Kenn: "the program would start in 2D paint and then freeze before loading over there") the graphics driver prepares the app's
+   drawing programs beside the page, but the first draw of the model waited for them inside one frame: the whole window stood still, with the
+   2D page on it, because this screen could only appear after that frame. Asking whether a program is ready does not wait, so nothing is drawn
+   until they are (p3rHold, asked by frame()). Drivers that cannot tell are not waited for. */
+const P3R_PROGS=60000;
+function progsReady(){if(!glParallel||gl.isContextLost())return true;for(const p of [...Object.values(P),...Object.values(P3)])if(p&&p.p&&!p._ok&&!gl.getProgramParameter(p.p,glParallel.COMPLETION_STATUS_KHR))return false;return true;}
+const p3rHold=()=>p3r.on&&!p3r.progs&&ui.mode==='p3d';
 /* when it comes up: the tab is opened, a project opens or a new one starts */
 {const sm=setMode;setMode=function(m){const was=ui.mode,r=sm.apply(this,arguments);if(r!==false&&m==='p3d'&&was!=='p3d'&&p3.started)p3ReadyShow('Opening the 3D Paint tab');return r;};}
 {const op=openP3Project;openP3Project=async function(buf,name){const r=await op.apply(this,arguments);if(ui.mode==='p3d'&&p3.started)p3ReadyShow('Opening '+(p3.name||name||'the project'));return r;};}

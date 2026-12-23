@@ -312,12 +312,12 @@ vec4 gsQuantize(vec4 c,ivec2 p){return floor(clamp(c,0.0,1.0)*255.0+gsNoise(p))/
 `;
 const FS_VIEW=GS_DITHER+`in vec2 vUV; uniform sampler2D uComp; uniform vec3 uChk1; uniform vec3 uChk2; uniform float uChkSize; uniform vec4 uShow; uniform int uSingle; uniform int uMaskView;
 uniform sampler2D uSel; uniform int uSelMode; uniform float uTime; uniform float uPx; uniform int uWrap;
-uniform sampler2D uUnder; uniform int uUseUnder; uniform vec4 uBg;
+uniform sampler2D uUnder; uniform int uUseUnder; uniform sampler2D uFront; uniform int uUseFront; uniform vec4 uBg;
 float selAt(vec2 dp){ ivec2 sz=textureSize(uSel,0); ivec2 q=ivec2(floor(dp));
   if(uWrap==1) q=ivec2(mod(vec2(q),vec2(sz))); else if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,sz))) return 0.0;
   return texelFetch(uSel,q,0).r; }
 void main(){ vec4 c=texture(uComp,vUV); vec2 q=floor(gl_FragCoord.xy/uChkSize); float k=mod(q.x+q.y,2.0);
-  if(uUseUnder==1){ vec4 u=texture(uUnder,vUV); c=c+u*(1.0-c.a); }
+  if(uUseUnder==1){ vec4 u=texture(uUnder,vUV); if(uUseFront==1){ vec4 f=texture(uFront,vUV); c=c*(1.0-u.a)+f*u.a+u*(1.0-f.a); } else c=c+u*(1.0-c.a); }
   vec3 col=c.rgb+(uBg.a>0.5?uBg.rgb:mix(uChk1,uChk2,k))*(1.0-c.a);
   if(uMaskView==1) col=vec3(c.r);
   else if(uSingle>=0){ float v=uSingle==3?c.a:(uSingle==0?col.r:uSingle==1?col.g:col.b); col=vec3(v); }

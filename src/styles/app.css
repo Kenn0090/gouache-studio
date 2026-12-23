@@ -1959,3 +1959,17 @@ body.m-p3d .lblendrow:has(#lChanLock:not([hidden])){grid-template-columns:minmax
 .atwwrap,.lfwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.atwwrap>.atwbox,.lfwrap>.lfbox{flex:1 1 440px;min-width:0}.atwright{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;max-width:100%}
 .atwright .frow{flex-wrap:nowrap}
 #gl.snavpick{cursor:crosshair}
+
+/* 0.98.27: timeline layers (backgrounds and foregrounds with their own drawings) */
+.arwbox{display:grid;gap:4px}.arwbox:not(:empty){margin:4px 0}
+.arwrow{border-top:1px solid var(--line);padding-top:3px;min-width:100%;width:max-content}
+.arwhead{position:sticky;left:0;display:flex;align-items:center;gap:5px;width:max-content;height:24px;font-size:11.5px}
+.arwhead .btn.sm{padding:1px 7px}.arwhead .num{width:44px}.arwhold{display:flex;align-items:center;gap:4px}
+.arwname{width:110px;background:transparent;border:1px solid transparent;border-radius:5px;color:var(--text);font:inherit;font-weight:600;padding:2px 5px}.arwname:hover,.arwname:focus{border-color:var(--line-2);background:var(--raise)}
+.arwstrip{position:relative;height:34px;margin-top:3px}
+.arwcel{position:absolute;top:0;height:32px;display:flex;align-items:center;gap:6px;padding:0 5px;border:1px solid var(--line-2);border-radius:6px;background:var(--raise);color:var(--muted);font:10px var(--mono);cursor:pointer;overflow:hidden}
+.arwcel canvas{width:26px;height:26px;flex:none;border-radius:3px;background:repeating-conic-gradient(#34373d 0 25%,#2b2e33 0 50%) 0 0/8px 8px}
+.arwcel.again{opacity:.5}.arwcel.cur{border-color:var(--muted);color:var(--text);opacity:1}
+.arwrow.on .arwcel.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.arwrow.on .arwname{color:var(--accent)}
+.tlframes.off .fcell.cur{box-shadow:none;border-color:var(--muted)}
+.arwhead .eye{width:22px;height:22px;display:grid;place-items:center;padding:0;border:0;border-radius:5px;background:transparent;color:var(--text);cursor:pointer}.arwhead .eye svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7}

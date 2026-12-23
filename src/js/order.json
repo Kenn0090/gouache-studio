@@ -62,6 +62,8 @@
     "fill/bucket",
     "anim/anim-core",
     "anim/anim-ui",
+    "anim/anim-rows",
+    "anim/anim-clip",
     "anim/anim-io",
     "anim/anim-video",
     "anim/anim-fx",

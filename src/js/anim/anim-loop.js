@@ -15,7 +15,7 @@ function loopDiff(c1,c2){const g1=c1.getContext('2d',{willReadFrequently:true}).
 function loopFix(o){const A=A_();if(!A)return false;const [a,b]=o.range||animRange(),n=b-a+1;if(n<3){toast('Needs at least three frames.');return false;}
   const plan=loopPlan(a,b,o.k,o.method,o.e);
   animOp('Seamless loop',A=>{const fr=A.frames.slice();
-    for(const p of plan.list){const fa=fr[p.A],fb=fr[p.B],ta=frameFlat(fa),tb=frameFlat(fb),F=newFrame(),Lb=frameLayer(F);Lb.name='Loop blend';
+    for(const p of plan.list){const fa=fr[p.A],fb=fr[p.B],ta=frameOwnFlat(fa),tb=frameOwnFlat(fb),F=newFrame(),Lb=frameLayer(F);Lb.name='Loop blend';
       run(P.mix,Lb.target,{uA:ta.tex,uB:tb.tex,uT:p.t,uM:dummy.tex||dummy,uUseM:false});release(ta);release(tb);
       const orig=fr[p.at];F.hold=orig.hold;
       if(o.keep){const G=newGroupObj('Before loop blend');G.visible=false;G.open=false;for(const c of orig.children.slice())if(!c.shared)insertNode(cloneKeep(c),G);if(G.children.length)insertNode(G,F,0);}

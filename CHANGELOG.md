@@ -1,3 +1,14 @@
+## 0.98.27
+
+From a friend of Kenn's who animates, and Kenn's start-up note.
+
+- **Copy and paste frames** (`anim/anim-clip.js`). With a range picked (Shift+click), Ctrl+C / Ctrl+X / Ctrl+V work on whole frames; pasted frames go after the current one. Right-click a frame for copy, cut, paste after / before / into the frames that are there, duplicate and delete. Shift+D and Delete work on the picked range too.
+- **Ctrl+Shift+D adds a blank frame** after the current one in Animation (Ctrl+F still does). Reselect stays in the Select menu there.
+- **Timeline layers** (`anim/anim-rows.js`, + Layer… on the timeline): backgrounds behind and foregrounds in front of all frames, with one drawing that stays or several that loop at their own speed. Saved in .gouache files; older versions open such a file with the drawings as shared layers.
+- **Show on all frames** is now the first thing in a layer's right-click menu in Animation, next to "Make it a background behind all frames". New, imported and generated frames get the shared layers too, and a frame always has a layer of its own, so painting after + Frame no longer lands on the shared background.
+- **The onion skin works over a background.** An opaque background used to cover it.
+- **Starting in 3D Paint goes straight there.** The start-up screen stays, says "Opening 3D Paint…", and leaves once 3D Paint is on screen; the 2D page no longer shows and freezes first. Opening the tab later also shows its progress screen before the heavy work. Double-clicking a file opens that file instead of moving on to the usual start section.
+
 ## 0.98.26
 
 From Georgian's messages (8192 × 4096 skin project) and Kenn's engine exports and smart-mask question.
