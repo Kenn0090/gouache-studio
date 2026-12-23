@@ -38,6 +38,7 @@ A GPU painting and texture app for game art: Paint, 3D Paint, Bake, Convert, Pho
 - 3D Paint: UV alignment (default) stamps straight onto the texture; clone/heal/smudge/liquify need Tangent | Wrap. Surface wrap needs its depth check. UDIM sets keep one canvas per material with tiles inside (`udim-atlas.js`); legacy `p3.udim` projects still open.
 - Spec/Gloss, Metal/Rough, custom maps (`MAP_USER`) all flow through `doc.mapDef`; the viewer shader has a 16-sampler limit, so extra channels are packed (`chPackUniforms`).
 - The new native viewer (`src-tauri/render`, `view3d/new-viewer.js`) is banked: `NV_BANKED=true`. Code stays; do not ship it enabled without Kenn.
+- In tests, `keyboard.press()` on a tool key is a hold on a slow machine (the release waits for the page), so the tool springs back: send down and up together with `Promise.all`. When a test fails on main too, first check whether the feature moved or changed on purpose (`git log -S`); five "old failures" in the Windows check were all outdated tests.
 
 ## Open items (ask Kenn first, he has more to add)
 UV tab (RizomUV-style), add-on / plug-in system, UV island cage, code signing for the installer, licence choice, installer look, Blender live link after 1.0, Python scripting on the same command set, replacing some grunge maps, UDIM resize bug (needs his project), Fur in the engines.
