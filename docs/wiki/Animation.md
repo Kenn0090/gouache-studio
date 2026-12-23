@@ -34,9 +34,27 @@ Animations are saved in .gouache files. They're also stored inside PSDs exported
 
 Animation mode paints base colour only, so switch to Paint mode for the other maps.
 
+## Copy and paste frames (0.98.27)
+
+- **Pick frames:** click the first one, then **Shift+click** the last one (or right-click › **Pick all frames**).
+- **Ctrl+C**, **Ctrl+X** and **Ctrl+V** then copy, cut and paste whole frames. They go straight after the current frame, or after the picked frames. Five frames copied and pasted make ten.
+- **Right-click a frame** for the same commands, plus **Paste before** and **Paste into the frames from here on**, which fills frames you already have instead of adding new ones.
+- **Shift+D** duplicates all the picked frames and **Delete** removes them.
+- With no range picked, Ctrl+C and Ctrl+V copy and paste the picture, as before. Painting on the canvas ends the pick.
+
+## Backgrounds and foregrounds: timeline layers (0.98.27)
+
+A timeline layer is a row of its own under (or over) the frames. Use it for a static background, or for grass, water or clouds that move by themselves.
+- **+ Layer… › Background, behind the frames** adds one and picks it: paint, and it shows behind every frame. **Foreground, in front of the frames** goes on top. **Background from the picked layer** uses a layer you already painted.
+- **Click a frame** to go back to your character. **Click the row** to paint on the background again.
+- **+ Drawing** adds another drawing to the row (**Copy drawing** starts from the one you see). The row then plays its drawings one after the other. **Each stays … frames** sets how slow it goes and **Loop** starts it again after the last one. The faint boxes are the repeats.
+- **▲ ▼** change what is in front of what, past the frames too. The eye hides the row, and opacity and blend mode in the Layers panel go for the whole row. **×** deletes it.
+- New frames get the background by themselves, and always a layer of their own to draw on. The onion skin leaves the background out, so you see your last drawing on top of it. While you paint on a row, the onion skin shows that row's other drawings.
+- Exports include timeline layers. Hide a row with its eye to leave it out.
+
 ## Frame shortcuts
-- **Ctrl+D** deselect, **Ctrl+Shift+D** reselect
-- **Ctrl+F** new frame, **Shift+D** duplicate the frame, **Delete** removes the frame (when nothing is selected)
+- **Ctrl+D** deselect (Reselect is in the Select menu here)
+- **Ctrl+Shift+D** or **Ctrl+F** new blank frame after this one, **Shift+D** duplicate the frame, **Delete** removes the frame (when nothing is selected)
 - **,** and **.** step to the previous and next frame
 - **Space** plays and stops (hold Space and drag to pan, as before)
 - **Ctrl+Shift+Left/Right** moves the frame earlier or later
@@ -97,7 +115,7 @@ The effect keyframe tracks have a horizontal scrollbar beside the settings. Sele
 
 ## Layers in a frame (0.58)
 
-Every frame is a stack of layers, shown in the Layers panel. **New frame** copies the layer names, blend modes and order, with empty layers. Right-click a layer › **Show in every frame** to share it: the same layer appears in all frames (a fixed background, a character base) and painting on it changes it everywhere. **Delete from every frame** removes it. **Make separate** gives every frame its own copy again. Pen, Shape and Text tools work in Animation, drawing on layers of the current frame.
+Every frame is a stack of layers, shown in the Layers panel. **New frame** copies the layer names, blend modes and order, with empty layers. Right-click a layer › **Show on all frames** (at the top of the menu) to share it: the same layer appears in all frames (a fixed background, a character base) and painting on it changes it everywhere. **Delete from all frames** removes it. **Make separate** gives every frame its own copy again. Pen, Shape and Text tools work in Animation, drawing on layers of the current frame.
 
 ## Export a video (0.58)
 

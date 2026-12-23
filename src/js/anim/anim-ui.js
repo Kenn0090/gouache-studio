@@ -16,14 +16,15 @@ const tlParts={};
   tlParts.onion=el('button',{class:'tlchip',title:'Onion skin: show nearby frames faintly',onclick:()=>{const A=A_();A.onion.on=!A.onion.on;renderTimeline();renderAnimPanel();requestRender(true);}},'Onion');
   const imp=el('select',{class:'tlsel','aria-label':'Import frames'},el('option',{value:'',text:'Import…'}),el('option',{value:'sheet',text:'Frames from a sprite sheet…'}),el('option',{value:'seq',text:'Frames from an image sequence…'}),el('option',{value:'gif',text:'Frames from a GIF…'}));
   imp.addEventListener('change',()=>{const v=imp.value;imp.value='';imp.blur();if(v==='sheet')importSheet();if(v==='seq')importSequence();if(v==='gif')importGif();});
-  const framesMenu=el('select',{class:'tlsel','aria-label':'Frame tools',title:'Reverse, ping-pong, repeat or set the hold for the picked range (Shift+click), or all frames'},el('option',{value:'',text:'Tools…'}),el('option',{value:'rev',text:'Reverse'}),el('option',{value:'pp',text:'Ping-pong (forward, then back)'}),el('option',{value:'rep',text:'Repeat…'}),el('option',{value:'hold',text:'Set the hold…'}));
-  framesMenu.addEventListener('change',()=>{const v=framesMenu.value;framesMenu.value='';framesMenu.blur();if(v==='rev')reverseFrames();if(v==='pp')pingPongFrames();if(v==='rep')dlgNumber('Repeat','How many more times?',1,1,64,repeatFrames);if(v==='hold')dlgNumber('Set the hold','How many beats should each frame stay?',1,1,99,setRangeHold);});
+  const framesMenu=el('select',{class:'tlsel','aria-label':'Frame tools',title:'Copy, paste, reverse, ping-pong, repeat or set the hold for the picked range (Shift+click), or all frames'},el('option',{value:'',text:'Tools…'}),el('option',{value:'copy',text:'Copy the picked frames (Ctrl+C)'}),el('option',{value:'paste',text:'Paste frames after (Ctrl+V)'}),el('option',{value:'rev',text:'Reverse'}),el('option',{value:'pp',text:'Ping-pong (forward, then back)'}),el('option',{value:'rep',text:'Repeat…'}),el('option',{value:'hold',text:'Set the hold…'}));
+  framesMenu.addEventListener('change',()=>{const v=framesMenu.value;framesMenu.value='';framesMenu.blur();if(v==='copy')animCopyFrames(false);if(v==='paste')animPasteFrames('after');if(v==='rev')reverseFrames();if(v==='pp')pingPongFrames();if(v==='rep')dlgNumber('Repeat','How many more times?',1,1,64,repeatFrames);if(v==='hold')dlgNumber('Set the hold','How many beats should each frame stay?',1,1,99,setRangeHold);});
   const ctr=el('div',{class:'tlctrl'},tlBtn(ic(P1),'First frame',()=>showFrame(0)),tlBtn(ic(P2),'Previous frame (,)',()=>stepFrame(-1)),tlParts.play,tlBtn(ic(PN),'Next frame (.)',()=>stepFrame(1)),tlBtn(ic(PE),'Last frame',()=>showFrame(A_().frames.length-1)),
     el('span',{class:'tlsep'}),fps,el('span',{class:'tlsep'}),el('label',{class:'dim',text:'Hold ×'}),tlParts.hold,el('span',{class:'tlsep'}),
-    el('button',{class:'btn sm',text:'+ Frame',title:'New blank frame after this one',onclick:addFrame}),el('button',{class:'btn sm',text:'Duplicate',title:'Copy this frame (Shift+D)',onclick:duplicateFrame}),el('button',{class:'btn sm',text:'Quick dupli…',title:'Make a number of copies of this frame in one go',onclick:dlgQuickDupli}),framesMenu,el('button',{class:'btn sm',text:'Delete',onclick:deleteFrame}),
+    el('button',{class:'btn sm',text:'+ Frame',title:'New blank frame after this one (Ctrl+Shift+D or Ctrl+F)',onclick:addFrame}),el('button',{class:'btn sm',text:'Duplicate',title:'Duplicate this frame, or the picked frames (Shift+D)',onclick:duplicateFrame}),el('button',{class:'btn sm',text:'Quick dupli…',title:'Make a number of copies of this frame in one go',onclick:dlgQuickDupli}),framesMenu,el('button',{class:'btn sm',text:'Delete',title:'Delete this frame, or the picked frames (Delete)',onclick:deleteFrame}),arwAddMenu(),
     el('span',{class:'tlsep'}),tlParts.onion,el('button',{class:'btn sm',text:'Preview',title:'Live preview window',onclick:togglePreviewWin}),imp,el('button',{class:'btn sm primary',text:'Export…',title:'Sprite sheet / flipbook export',onclick:dlgExportSheet}),tlParts.info);
   tlParts.ruler=el('div',{class:'tlruler',title:'Click or drag to scrub through the animation'});tlParts.tags=el('div',{class:'tltags'});tlParts.frames=el('div',{class:'tlframes',role:'listbox','aria-label':'Frames'});
-  tlParts.scroll=el('div',{class:'tlscroll'},tlParts.ruler,tlParts.tags,tlParts.frames);tlRulerEvents();
+  tlParts.rowsF=el('div',{class:'arwbox'});tlParts.rowsB=el('div',{class:'arwbox'});
+  tlParts.scroll=el('div',{class:'tlscroll'},tlParts.ruler,tlParts.tags,tlParts.rowsF,tlParts.frames,tlParts.rowsB);tlRulerEvents();
   const grip=el('div',{class:'tlresize',role:'separator','aria-label':'Resize animation area',title:'Drag up to make the animation area taller'});grip.addEventListener('pointerdown',e=>{e.preventDefault();grip.setPointerCapture(e.pointerId);const y=e.clientY,h=tl.getBoundingClientRect().height;const move=ev=>{tl.style.height=clamp(h+y-ev.clientY,180,innerHeight*.75)+'px';resizeGL();};const end=()=>{grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',end);grip.removeEventListener('pointercancel',end);};grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',end);grip.addEventListener('pointercancel',end);});tl.append(grip,ctr,tlParts.scroll);})();
 /* seconds ruler above the frames: a mark where each second starts, and click or drag to scrub */
 function tlRulerEvents(){const r=tlParts.ruler;const at=e=>{const A=A_();if(!A)return;const b=r.getBoundingClientRect();showFrame(clamp(Math.floor((e.clientX-b.left)/CELL),0,A.frames.length-1));};
@@ -48,7 +49,7 @@ function dlgQuickDupli(){const A=A_();if(!A)return;let n=8,where='after';const n
 /* a small "type a number" window for the frame tools */
 function dlgNumber(title,text,val,min,max,fn){let v=val;const num=el('input',{class:'num',type:'number',min,max,value:val,id:'dnN','aria-label':title});num.addEventListener('input',()=>{v=+num.value||min;});
   openDialog({title,body:el('div',{class:'dlg-grid'},el('p',{class:'note',text:text+(ui.fsel?' (for the picked frames)':' (for all frames)')}),el('div',{class:'frow'},num)),okLabel:'OK',onOk(){fn(v);}});}
-function stepFrame(d){const A=A_();if(!A)return;stopPlay();showFrame((A.cur+d+A.frames.length)%A.frames.length);}
+function stepFrame(d){const A=A_();if(!A)return;stopPlay();if(acpPicked())ui.fsel=null;showFrame((A.cur+d+A.frames.length)%A.frames.length);}
 let tlQueued=false;
 function scheduleTimeline(){if(tlQueued)return;tlQueued=true;requestAnimationFrame(()=>{tlQueued=false;drawTimelineThumbs();drawPreviewWin();});}
 function renderTimeline(){const A=A_();if(ui.mode!=='anim'||!A)return;
@@ -63,17 +64,18 @@ function renderTimeline(){const A=A_();if(ui.mode!=='anim'||!A)return;
     bar.addEventListener('click',()=>{ui.playTag=i;stopPlay();togglePlay();renderAnimPanel();});return bar;}));
   renderRuler(A);tlParts.tags.style.height=A.tags.length?'18px':'0';
   const cur=fr.children[A.cur];if(cur){const s=tlParts.scroll,l=cur.offsetLeft;if(l<s.scrollLeft||l+CELL>s.scrollLeft+s.clientWidth)s.scrollLeft=l-s.clientWidth/2+CELL/2;}
-  if(typeof renderAnimFx==='function')renderAnimFx();scheduleTimeline();}
+  arwRender();if(typeof renderAnimFx==='function')renderAnimFx();scheduleTimeline();}
 function frameCell(i){const c=el('div',{class:'fcell',role:'option',tabindex:'-1'},el('canvas',{class:'fthumb'}),el('span',{class:'fnum'}),el('span',{class:'fhold'}));
+  c.addEventListener('contextmenu',e=>{e.preventDefault();e.stopPropagation();animFrameMenu(e,c._i);});
   c.addEventListener('pointerdown',e=>{if(e.button!==0)return;const i0=c._i,A=A_();
-    if(e.shiftKey){ui.fsel=[ui.fsel?ui.fsel[0]:A.cur,i0];renderTimeline();return;}
-    ui.fsel=null;stopPlay();showFrame(i0);let drag=null;const sx=e.clientX;
+    if(e.shiftKey){acpPick(ui.fsel?ui.fsel[0]:A.cur,i0);const [ra,rb]=animRange();if(A.cur<ra||A.cur>rb)showFrame(ra);else renderTimeline();return;}
+    ui.fsel=null;stopPlay();arwLeave();showFrame(i0);let drag=null;const sx=e.clientX;
     const mv=ev=>{if(!drag&&Math.abs(ev.clientX-sx)<6)return;const r=tlParts.frames.getBoundingClientRect(),to=clamp(Math.round((ev.clientX-r.left+tlParts.scroll.scrollLeft*0-CELL/2)/CELL),0,A.frames.length-1);
       drag=to;tlParts.frames.querySelectorAll('.fcell').forEach((x,k)=>x.classList.toggle('drop',k===to&&to!==i0));};
     const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);tlParts.frames.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));if(drag!=null&&drag!==i0)moveFrame(i0,drag);};
     window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);});
   return c;}
-function drawTimelineThumbs(){const A=A_();if(ui.mode!=='anim'||!A)return;[...tlParts.frames.children].forEach((c,i)=>{const F=A.frames[i];if(!F)return;const cv2=c.querySelector('canvas'),img=frameImage(F);
+function drawTimelineThumbs(){const A=A_();if(ui.mode!=='anim'||!A)return;arwLook();arwThumbs();[...tlParts.frames.children].forEach((c,i)=>{const F=A.frames[i];if(!F)return;const cv2=c.querySelector('canvas'),img=frameImage(F);
   const h=56,w=Math.max(8,Math.round(h*doc.w/doc.h));if(cv2.width!==Math.min(w,68)||cv2.height!==h){cv2.width=Math.min(w,68);cv2.height=h;}const x=cv2.getContext('2d');x.clearRect(0,0,cv2.width,cv2.height);
   const s=Math.min(cv2.width/img.width,cv2.height/img.height);x.imageSmoothingQuality='high';x.drawImage(img,(cv2.width-img.width*s)/2,(cv2.height-img.height*s)/2,img.width*s,img.height*s);});}
 
@@ -125,6 +127,8 @@ function drawPreviewWin(){if(!pw)return;const A=A_();if(!A)return;const {s}=pwSe
 function animKeys(e,m,k){if(ui.mode!=='anim')return false;
   /* (0.28, Kenn) Ctrl+F new frame, Shift+D duplicate, Delete removes it, , and . step, Space plays, Ctrl+Shift+←/→ moves it */
   if(m&&!e.shiftKey&&!e.altKey&&k==='f'){e.preventDefault();addFrame();return true;}
+  /* (0.98.27, Kenn) Ctrl+Shift+D too: the frame comes straight after this one (Reselect stays in the Select menu) */
+  if(m&&e.shiftKey&&!e.altKey&&k==='d'){e.preventDefault();if(!e.repeat)addFrame();return true;}
   if(!m&&e.shiftKey&&!e.altKey&&k==='d'){e.preventDefault();if(!e.repeat)duplicateFrame();return true;}
   if(m&&e.shiftKey&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();const A=A_();if(A){const to=clamp(A.cur+(e.key==='ArrowLeft'?-1:1),0,A.frames.length-1);if(to!==A.cur)moveFrame(A.cur,to);}return true;}
   if(m||e.altKey)return false;

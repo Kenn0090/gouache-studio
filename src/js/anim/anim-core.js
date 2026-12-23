@@ -10,7 +10,12 @@ const TAG_COLORS=['#e2a453','#6fb3d9','#8fca6e','#d97ea1','#b491e0','#e0cf6b','#
    a layer can be shared, so the same layer shows in every frame (a fixed background, say). */
 function newFrame(){const F=newGroupObj('Frame');F.frame=true;F.hold=1;F.open=true;const L=newLayerObj('Layer 1');doc.count--;insertNode(L,F);F._act=L;return F;}
 /* the bottom layer of a frame: where imported pictures and generated frames are drawn */
-const frameLayer=F=>allLayers(F)[0]||null;
+/* (0.98.27) but never a background shared with the other frames: what is drawn there would show in all of them */
+const frameLayer=F=>{const all=allLayers(F);return all.find(l=>!l.shared&&!l.fx)||all[0]||null;};
+/* a layer of its own for a frame that only has shared ones, so painting never lands on the background by accident */
+function frameOwnLayer(F){if(allLayers(F).some(l=>!l.shared&&!l.fx))return;const L=newLayerObj('Drawing');doc.count--;insertNode(L,F);if(!F._act||F._act.shared)F._act=L;frameDirty(F);}
+/* the frame without the layers it shares with other frames (pooled) */
+function frameOwnFlat(F){const own=F.children.filter(c=>!c.shared);return own.length===F.children.length?frameFlat(F):frameFlat(Object.assign({},F,{children:own}));}
 /* the frame a layer (or the frame itself) belongs to */
 function animFrameOf(n){const A=A_();if(!A||!n)return null;if(n.frame)return A.frames.includes(n)?n:null;const cur=A.frames[A.cur];if(cur&&allNodes(cur).includes(n))return cur;return A.frames.find(F=>allNodes(F).includes(n))||null;}
 /* the frame as one picture, all its layers together (pooled: give it back with release()) */
@@ -19,7 +24,7 @@ function frameFlat(F){const prev=pool;pool=auxFor(mapDepth('base')).pool;let r;t
 function frameUpgrade(L){if(L.type==='group')return L;const F=newGroupObj('Frame');F.frame=true;F.hold=L.hold||1;F.open=true;L.frame=false;delete L.hold;insertNode(L,F);F._act=L;return F;}
 function makeAnim(frames){return {frames:frames||[newFrame()],cur:0,fps:12,tags:[],onion:{on:true,before:1,after:1,fade:.5,tint:true}};}
 const paintRoot=()=>doc.paintRoot||doc.root;
-function animFrameNodes(){const out=[];if(doc.anim)for(const F of doc.anim.frames){out.push(F);allNodes(F,out);}return [...new Set(out)];}
+function animFrameNodes(){const out=[];if(doc.anim)for(const F of doc.anim.frames){out.push(F);allNodes(F,out);}if(doc.anim)for(const r of doc.anim.rows||[])out.push(...r.cels);return [...new Set(out)];}
 function everyLayer(){return [...allLayers(paintRoot()),...animFrameNodes().filter(n=>n.type!=='group')];}
 function everyNode(){return [...allNodes(paintRoot()),...animFrameNodes()];}
 const A_=()=>doc.anim;
@@ -45,9 +50,10 @@ function setMode(m,quiet){if(m===ui.mode)return true;if(typeof toolKeys!=='undef
   if(typeof tipBanner==='function')tipBanner();if(typeof dkModeChanged==='function')dkModeChanged();
   renderLayers();refreshChanUI();refreshMapsUI();renderTimeline();renderAnimPanel();buildBrushPanel();changedAll();resizeGL();requestRender(true);
   if(!quiet)toast(ui.mode==='anim'?'Animation mode: paint each frame. , and . step through frames, Enter plays.':ui.mode==='bake'?'Bake: bake maps from a high-poly model, see them on the model, and paint fixes.':ui.mode==='convert'?'Convert: make normal, height, AO and more from a photo or another map.':ui.mode==='photo'?'Photo: open photos and edit them like Lightroom. Your photo files are never changed.':ui.mode==='brush'?'Brush: draw a brush tip in black. Your painting is kept in Paint.':ui.mode==='p3d'?'3D Paint: paint on the model. Its textures are separate from Paint.':'Paint mode.');return true;}
-function showFrame(i,noRender){const A=A_();if(!A)return;const prev=A.frames[A.cur];if(prev&&ui.mode==='anim'&&doc.active&&allNodes(prev).includes(doc.active))prev._act=doc.active;
+function showFrame(i,noRender){const A=A_();if(!A)return;const prev=A.frames[A.cur],row=ui.mode==='anim'?arwOf(doc.active):null;if(ui.mode==='anim')arwLook();if(prev&&!row&&ui.mode==='anim'&&doc.active&&allNodes(prev).includes(doc.active))prev._act=doc.active;
   A.cur=clamp(i,0,A.frames.length-1);const F=A.frames[A.cur];
-  if(ui.mode==='anim'){animRoot.children=[F];F.parent=animRoot;if(typeof afxApply==='function')afxApply();const act=F._act&&allNodes(F).includes(F._act)?F._act:frameLayer(F);selectOnly(act);}
+  if(ui.mode==='anim'){animRoot.children=[F];F.parent=animRoot;for(const c of F.children)c.parent=F;/* a shared layer belongs to the frame on screen */
+    if(typeof afxApply==='function')afxApply();const cel=row&&arwCel(row,A.cur),act=cel&&F.children.includes(cel)?cel:F._act&&allNodes(F).includes(F._act)?F._act:frameLayer(F);selectOnly(act);}
   if(!noRender){renderTimeline();requestRender(true);}}
 const curFrame=()=>A_()?A_().frames[A_().cur]:null;
 
@@ -58,7 +64,7 @@ function animShareLayer(L,on){const A=A_();if(!A||!L||L.type==='group')return;co
   animOp(on?'Show layer in every frame':'Separate layer in each frame',A=>{
     if(on){const idx=home.children.indexOf(L);L.shared=true;for(const F of A.frames){if(F===home)continue;
         /* an empty layer with the same name in that frame (made by New frame) is replaced by the shared one */
-        const c=F.children[idx];if(c&&c.type==='layer'&&!c.fx&&!c.shared&&c.name===L.name&&!contentBounds(c.target)){F.children[idx]=L;continue;}insertNode(L,F,Math.min(idx,F.children.length));}L.parent=home;}
+        const c=F.children[idx];if(c&&c.type==='layer'&&!c.fx&&!c.shared&&c.name===L.name&&!contentBounds(c.target)){F.children[idx]=L;continue;}insertNode(L,F,Math.min(idx,F.children.length));}L.parent=home;for(const F of A.frames)frameOwnLayer(F);}
     else{L.shared=false;for(const F of A.frames){if(F===home)continue;const i=F.children.indexOf(L);if(i<0)continue;const k=cloneNode(L);k.name=L.name;k.shared=false;F.children[i]=k;k.parent=F;}}});
   frameDirty(home);toast(on?'“'+L.name+'” now shows in every frame. Painting on it changes it everywhere.':'“'+L.name+'” is separate in each frame now (every frame has its own copy).');}
 /* take a shared layer out of every frame */
@@ -66,20 +72,24 @@ function animDeleteShared(L){const A=A_();if(!A||!L||!L.shared)return;
   animOp('Delete layer from every frame',A=>{for(const F of A.frames){const i=F.children.indexOf(L);if(i>=0)F.children.splice(i,1);}L.shared=false;
     for(const F of A.frames)if(!F.children.length){const B=newLayerObj('Layer 1');doc.count--;insertNode(B,F);F._act=B;}});}
 /* ---- undoable frame operations ---- */
-function animState(){const A=A_();return {frames:A.frames.slice(),kids:A.frames.map(f=>f.children.slice()),sh:animFrameNodes().filter(n=>n.shared),holds:A.frames.map(f=>f.hold),cur:A.cur,fps:A.fps,tags:A.tags.map(t=>Object.assign({},t)),fxl:(A.fxl||[]).map(afxClone)};}
-function setAnimState(s){const A=A_();for(const n of animFrameNodes())n.shared=false;A.frames=s.frames.slice();s.frames.forEach((f,i)=>{f.hold=s.holds[i];f.children=s.kids[i].slice();for(const c of f.children)c.parent=f;});for(const n of s.sh||[])n.shared=true;A.fps=s.fps;A.tags=s.tags.map(t=>Object.assign({},t));A.fxl=(s.fxl||[]).map(afxClone);showFrame(s.cur);renderAnimPanel();}
+function animState(){const A=A_();return {frames:A.frames.slice(),kids:A.frames.map(f=>f.children.slice()),sh:animFrameNodes().filter(n=>n.shared),holds:A.frames.map(f=>f.hold),rows:arwCopy(A.rows),cur:A.cur,fps:A.fps,tags:A.tags.map(t=>Object.assign({},t)),fxl:(A.fxl||[]).map(afxClone)};}
+function setAnimState(s){const A=A_();for(const n of animFrameNodes())n.shared=false;A.frames=s.frames.slice();s.frames.forEach((f,i)=>{f.hold=s.holds[i];f.children=s.kids[i].slice();for(const c of f.children)c.parent=f;});A.rows=arwCopy(s.rows);for(const n of s.sh||[])n.shared=true;A.fps=s.fps;A.tags=s.tags.map(t=>Object.assign({},t));A.fxl=(s.fxl||[]).map(afxClone);showFrame(s.cur);renderAnimPanel();}
 function animOp(label,fn){const A=A_();if(!A)return;if(ptr&&ptr.mode==='paint')return;stopPlay();const before=animState();
   /* keyframes follow the frames they sit on when frames are added, deleted or moved */
   const order=A.frames.slice(),kr=[];for(const tr of A.fxl||[])for(const k in tr.keys)for(const x of tr.keys[k])kr.push([tr,k,x,order[x.f]]);
   if(fn(A)===false)return;
+  /* (0.98.27) frames that are new get the layers every frame shares, then the timeline layers are put back in place */
+  {const cels=new Set([...before.rows,...(A.rows||[])].flatMap(r=>r.cels)),every=(before.kids[0]||[]).filter(c=>c.shared&&!cels.has(c)&&before.kids.every(k=>k.includes(c)));
+    if(every.length)for(const F of A.frames)if(!before.frames.includes(F))for(const c of every)if(!F.children.includes(c)){insertNode(c,F,Math.min(before.kids[0].filter(x=>!cels.has(x)).indexOf(c),F.children.length));frameDirty(F);}}
+  arwSync(A);
   for(const [tr,k,x,F] of kr){const n=F?A.frames.indexOf(F):-1;if(n<0){const ks=tr.keys[k];if(ks){const i=ks.indexOf(x);if(i>=0)ks.splice(i,1);if(!ks.length){tr.v[k]=x.v;delete tr.keys[k];}}}else x.f=n;}
   for(const tr of A.fxl||[])for(const k in tr.keys)tr.keys[k].sort((a,b)=>a.f-b.f);
   const after=animState();
-  pushUndo({label,mode:'anim',refs:[...new Set([...before.frames,...after.frames,...before.kids.flat(),...after.kids.flat()])],undo(){setAnimState(before);},redo(){setAnimState(after);}});
+  pushUndo({label,mode:'anim',refs:[...new Set([...before.frames,...after.frames,...before.kids.flat(),...after.kids.flat(),...before.rows.flatMap(r=>r.cels),...after.rows.flatMap(r=>r.cels)])],undo(){setAnimState(before);},redo(){setAnimState(after);}});
   showFrame(A.cur);renderAnimPanel();}
-function addFrame(){animOp('New frame',A=>{A.frames.splice(A.cur+1,0,frameBlankLike(A.frames[A.cur]));A.cur++;});}
-function duplicateFrame(){animOp('Duplicate frame',A=>{const s=A.frames[A.cur],F=frameCopy(s);A.frames.splice(A.cur+1,0,F);A.cur++;});}
-function deleteFrame(){const A=A_();if(!A)return;if(A.frames.length<2){toast('An animation keeps at least one frame.');return;}
+function addFrame(){arwLeave();animOp('New frame',A=>{A.frames.splice(A.cur+1,0,frameBlankLike(A.frames[A.cur]));A.cur++;});}
+function duplicateFrame(){if(acpPicked()){duplicateFrames();return;}arwLeave();animOp('Duplicate frame',A=>{const s=A.frames[A.cur],F=frameCopy(s);A.frames.splice(A.cur+1,0,F);A.cur++;});}
+function deleteFrame(){const A=A_();if(!A)return;if(acpPicked()){const [a,b]=animRange();if(b>a){deleteFrames(a,b);return;}}if(A.frames.length<2){toast('An animation keeps at least one frame.');return;}
   animOp('Delete frame',A=>{const F=A.frames[A.cur];A.frames.splice(A.cur,1);
     for(const t of A.tags){if(t.from===F||t.to===F){const i=A.cur;const near=A.frames[Math.min(i,A.frames.length-1)];if(t.from===F)t.from=near;if(t.to===F)t.to=near;}}
     A.tags=A.tags.filter(t=>A.frames.includes(t.from)&&A.frames.includes(t.to));A.cur=Math.min(A.cur,A.frames.length-1);});}
@@ -94,7 +104,7 @@ function frameCopy(s){const F=newGroupObj('Frame');F.frame=true;F.hold=s.hold;F.
 function frameBlankLike(s){const F=newGroupObj('Frame');F.frame=true;F.hold=1;F.open=true;
   const bl=(c,parent)=>{if(c.shared&&c.type!=='group'){insertNode(c,parent);return c;}let k;if(c.type==='group'){k=newGroupObj(c.name);k.open=c.open;for(const x of c.children)bl(x,k);}else if(c.fx){k=cloneNode(c);}else{k=newLayerObj(c.name);doc.count--;}
     Object.assign(k,{name:c.name,opacity:c.opacity,mode:c.mode,clip:c.clip,visible:c.visible});insertNode(k,parent);return k;};
-  let act=null;for(const c of s.children){const k=bl(c,F);if(c===s._act)act=k;}if(!F.children.length){const L=newLayerObj('Layer 1');doc.count--;insertNode(L,F);}F._act=act||frameLayer(F);return F;}
+  let act=null;for(const c of s.children){const k=bl(c,F);if(c===s._act&&!c.shared)act=k;}if(!F.children.length){const L=newLayerObj('Layer 1');doc.count--;insertNode(L,F);}frameOwnLayer(F);F._act=act||frameLayer(F);return F;}
 function animMemOk(extra){const per=doc.w*doc.h*(doc.depth>8?8:4),A=A_();const total=(A.frames.length+extra)*per;
   if(total>2.5e9){toast('That would use about '+(total/1e9).toFixed(1)+' GB of video memory. Try fewer frames or a smaller canvas.');return false;}return true;}
 /* n copies of the current frame, straight after it ('after') or at the end of the animation ('end') */
@@ -136,12 +146,19 @@ function stopPlay(){if(!playing)return;clearTimeout(playing.timer);playing=null;
 /* ---- onion skin: tinted copies of nearby frames drawn under the current one (view only) ---- */
 /* (0.58, Kenn) colour-blind friendly choices for the onion skin: red and green look alike to many people */
 const ONION_PALS={rg:{name:'Red before, green after',b:[.85,.15,.15],a:[.15,.7,.25]},bo:{name:'Blue before, orange after (colour-blind friendly)',b:[.2,.45,.95],a:[.98,.6,.08]},bw:{name:'Dark before, light after (no colour)',b:[.12,.12,.12],a:[.95,.95,.95]}};
-let onionT=null;
-function buildOnion(){if(onionT){release(onionT);onionT=null;}const A=A_();if(ui.mode!=='anim'||!A||!A.onion.on||playing)return null;
+let onionT=null,onionF=null;/* onionF: what sits in front of the onion skin, when there is a background behind it */
+function onionFree(){if(onionT){release(onionT);onionT=null;}if(onionF){release(onionF);onionF=null;}}
+function buildOnion(){onionFree();const A=A_();if(ui.mode!=='anim'||!A||!A.onion.on||playing)return null;
   const o=A.onion,list=[];const pal=ONION_PALS[o.pal]||ONION_PALS.rg;for(let k=o.before;k>=1;k--)list.push([A.cur-k,k,pal.b]);for(let k=o.after;k>=1;k--)list.push([A.cur+k,k,pal.a]);
-  const use=list.filter(([i])=>i>=0&&i<A.frames.length);if(!use.length)return null;
+  const F0=A.frames[A.cur],row=arwOf(doc.active),n=row?row.cels.length:0,at=row?arwIndex(row,A.cur):0;
+  /* on a timeline layer the drawings before and after of that layer, otherwise the frames without the backgrounds they share */
+  const use=row?list.map(([i,k,t])=>{let j=at+(i-A.cur);if(row.loop!==false&&n>1)j=((j%n)+n)%n;return [j,k,t];}).filter(([j])=>j>=0&&j<n&&j!==at):list.filter(([i])=>i>=0&&i<A.frames.length);if(!use.length)return null;
   onionT=acquire();clearTarget(onionT);
-  for(const [i,k,tint] of use){const ft=frameFlat(A.frames[i]);try{run(P.onion,onionT,{uSrc:ft.tex,uTint:tint,uUseTint:!!o.tint,uAlpha:Math.pow(o.fade,k)*.9},{blend:'over'});}finally{release(ft);}}
+  for(const [i,k,tint] of use){const ft=row?frameFlat(Object.assign({},F0,{children:[row.cels[i]]})):frameOwnFlat(A.frames[i]);try{run(P.onion,onionT,{uSrc:ft.tex,uTint:tint,uUseTint:!!o.tint,uAlpha:Math.pow(o.fade,k)*.9},{blend:'over'});}finally{release(ft);}}
+  /* a background behind the drawing would cover the onion skin: the part in front of it is made on its own, and the view puts the skin between the two */
+  const kids=F0.children,p=row?kids.indexOf(row.cels[at]):kids.findIndex(c=>!c.shared);
+  if(p>0&&kids.slice(0,p).some(c=>c.visible)){const front=kids.slice(p),was=F0._front;/* the same list object while a stroke runs, so its cached part is reused */
+    if(!was||was.length!==front.length||was.some((c,i)=>c!==front[i]))F0._front=front;const acc=acquire();clearTarget(acc);onionF=compositeList(F0._front,acc,'base');}
   return onionT;}
 
 /* ---- small images of frames (timeline thumbnails and the preview window) ---- */

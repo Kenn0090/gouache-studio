@@ -126,7 +126,7 @@ In 3D Paint, **M** returns to Material Lit, **S** selects Smudge, and **C** cycl
 - **C / Shift+C** in 3D Paint: next/previous channel view, including unlit Base colour and the final Normal map; the brush's edited channel stays unchanged.
 - **B / Shift+B** in 3D Paint: next/previous baked mesh map; **Esc** goes back to the material. In 2D Paint, B is still Brush and Shift+B swaps the last two presets.
 - **M** in 3D Paint: return to Lit material shading from channel, baked-map or mask inspection.
-- Animation: **Ctrl+F**, **Shift+D**, **Delete**, **,** and **.**, **Space**, **Ctrl+Shift+Left/Right** (see [Animation](Animation.md#frame-shortcuts))
+- Animation: **Ctrl+Shift+D** or **Ctrl+F** (new blank frame), **Ctrl+C / X / V** on frames picked with Shift+click, **Shift+D**, **Delete**, **,** and **.**, **Space**, **Ctrl+Shift+Left/Right** (see [Animation](Animation.md#frame-shortcuts))
 - **Alt+click** a tick box in a list: only that one; Alt+click it again: everything else
 
 - **F:** toggle canvas-only view; **Escape** or **Tab** restores panels. **Shift+F** toggles Flat cage view, or frames the model in 3D Paint.

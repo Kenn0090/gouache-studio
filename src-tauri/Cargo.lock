@@ -1502,7 +1502,7 @@ dependencies = [
 
 [[package]]
 name = "gouache-studio"
-version = "0.98.26"
+version = "0.98.27"
 dependencies = [
  "gouache-render",
  "reqwest",

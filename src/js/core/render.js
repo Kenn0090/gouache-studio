@@ -6,7 +6,7 @@ const perf={on:false,frames:[],worst:null,last:0};
 /* (0.30) Painting speed: while a stroke is being drawn, the screen is refreshed at most this often (ms apart).
    The paint itself lands exactly the same; only how often the picture is redrawn changes. */
 const PAINT_GAP={balanced:33,fast:70};let lastPaintFrame=0;
-function frame(){raf=0;if(typeof tabDocs!=='undefined'&&tabDocs.hold){requestRender();return;}const t0=performance.now();
+function frame(){raf=0;if(typeof tabDocs!=='undefined'&&tabDocs.hold||typeof p3rHold==='function'&&p3rHold()){requestRender();return;}const t0=performance.now();
   const autoPaintGap=prefs.paintSpeed!=='best'&&stroke?.space?.viewportBounds&&doc.w*doc.h>=16777216&&allLayers().length>=4?33:0;
   /* (0.97.15, Kenn: painting on a mask with generators and filters is slow) a mask with generator or filter rows is worked out again from its first row on every redraw while you paint; redraw it less often (the paint still lands at full speed, and the result is exact when you lift) */
   const stackGap=(()=>{const M=stroke&&stroke.L&&stroke.L.maskOf&&stroke.L.maskOf.mask,S=M&&M.stack;if(!S)return 0;const n=S.filter(r=>r.on!==false&&r.kind!=='paint'&&r.kind!=='fill').length;return n?Math.min(250,60+30*n):0;})();
@@ -129,7 +129,7 @@ function composite(){if(compositeMaskEnd()||compositeStrokePart())return;compSta
   if(preview&&!preview.off&&preview.isMask)maskOverride.set(preview.L,previewT.tex);
   {const acc=acquire();clearTarget(acc,ui.mode==='anim'?[0,0,0,0]:mapDefault(doc.map));compOut=compositeList(doc.root.children,acc);}
   if(ui.mode!=='anim'&&(doc.view==='material'||doc.view==='nfinal'))buildMaterialView();compOut.mipDirty=true;tmp.forEach(release);maskOverride=new Map();
-  if(ui.mode==='anim'){buildOnion();if(stroke)liveFrameUpdate();}else if(onionT){release(onionT);onionT=null;}v3Changed();if(stroke){stroke.compDone=true;stroke.fd=stroke.fd==='all'?'all':null;}}
+  if(ui.mode==='anim'){buildOnion();if(stroke)liveFrameUpdate();}else if(onionT)onionFree();v3Changed();if(stroke){stroke.compDone=true;stroke.fd=stroke.fd==='all'?'all':null;}}
 function dprNow(){return cv.height/Math.max(1,stage.clientHeight);}
 function viewSource(){const A=doc.active;if(ui.viewMask&&A&&A.mask){
     if(stroke&&stroke.L.maskObj===A.mask&&maskViewLive)return {t:maskViewT,mask:true};
@@ -154,7 +154,7 @@ function drawView(){/* (0.97.29) a broken view position (infinity / not a number
   releaseSelView();drawSelOverlay();drawXfOverlay();
 }
 /* animation mode: onion skin under the frame, and the chosen canvas background */
-function animViewU(vs){if(ui.mode!=='anim'||vs.mask)return {};const u={};if(onionT){u.uUnder=onionT.tex;u.uUseUnder=true;}
+function animViewU(vs){if(ui.mode!=='anim'||vs.mask)return {};const u={};if(onionT){u.uUnder=onionT.tex;u.uUseUnder=true;if(onionF){u.uFront=onionF.tex;u.uUseFront=true;}}
   if(ui.animBg==='white')u.uBg=[1,1,1,1];else if(ui.animBg==='grey')u.uBg=[.5,.5,.5,1];else if(ui.animBg==='dark')u.uBg=[.12,.12,.13,1];return u;}
 /* marching ants (active selection) or red overlay (quick mask) drawn by the view shader */
 let selViewTmp=null;

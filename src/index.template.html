@@ -12,7 +12,7 @@
 (function(){var errs=window.__gsErrors=window.__gsErrors||[];window.__gsStage='script';
 window.addEventListener('error',function(e){errs.push((e.message||'error')+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''));});
 window.addEventListener('unhandledrejection',function(e){errs.push('promise: '+((e.reason&&e.reason.message)||e.reason));});
-setTimeout(function(){var s=document.getElementById('splash');if(!s||s.classList.contains('out'))return;var m=s.querySelector('.spmsg');if(!m)return;
+setTimeout(function(){var s=document.getElementById('splash');if(!s||s.classList.contains('out')||window.__gsBooted)return;var m=s.querySelector('.spmsg');if(!m)return;
 m.textContent='This is taking longer than usual. Stopped at: '+window.__gsStage+(errs.length?'. Problem: '+errs[0]:'.');
 var b=document.createElement('button');b.className='spbtn';b.textContent='Reset the saved panel layouts and restart';b.onclick=function(){try{Object.keys(localStorage).filter(function(k){return /^gs\.(dock|shelf|layout|col2|pane|dk)/.test(k);}).forEach(function(k){localStorage.removeItem(k);});}catch(e){}location.reload();};
 m.appendChild(document.createElement('br'));m.appendChild(b);},15000);})();

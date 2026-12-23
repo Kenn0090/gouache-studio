@@ -70,6 +70,7 @@ bakeDropZone($('#bakeSec'),null);
 /* paste: our own copied pixels (the clipboard holds a marker for them), else an image from another app */
 document.addEventListener('paste',e=>{if(isTypingTarget(e.target))return;const cd=e.clipboardData,txt=cd?cd.getData('text/plain'):'';
   const mt=ui.mode==='paint'?maskEditTarget():null;
+  if(acpPasteWanted(txt)){e.preventDefault();animPasteFrames('after');return;}
   if(clip&&txt===clip.marker){e.preventDefault();if(mt)pasteClipIntoMask(mt);else pasteClip();return;}
   const it=[...(cd?cd.items:[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();const f=it.getAsFile(),file=new File([f],'Pasted image.png',{type:f.type});if(mt)pasteImageIntoMask(mt,file);else handleFile(file,'place');return;}
   if(clip&&!txt){e.preventDefault();if(mt)pasteClipIntoMask(mt);else pasteClip();}});
