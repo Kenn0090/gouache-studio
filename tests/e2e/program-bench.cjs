@@ -1,0 +1,10 @@
+/* time each drawing program by itself, on a fresh profile and again after a restart */
+const {chromium}=require('playwright'),fs=require('fs'),zlib=require('zlib'),http=require('http'),path=require('path');const all=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname,'programs.json.gz'))));
+(async()=>{const srv=http.createServer((q,r)=>{r.setHeader('Content-Type','text/html');r.end('<canvas id=c></canvas>');});await new Promise(r=>srv.listen(47812,'127.0.0.1',r));const res={};
+ for(const pass of ['cold','warm']){const c=await chromium.launchPersistentContext(path.resolve('pb'),{channel:process.env.PROBE_CHANNEL||undefined,args:['--use-gl=angle','--use-angle='+(process.env.PROBE_ANGLE||'swiftshader'),'--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await c.newPage();await p.goto('http://127.0.0.1:47812/');
+  await p.evaluate(()=>{const g=window.g=document.getElementById('c').getContext('webgl2');window.K=g.getExtension('KHR_parallel_shader_compile');window.keep=[];
+   window.one=async e=>{const t=performance.now(),q=g.createProgram();for(const [ty,s] of [[g.VERTEX_SHADER,e.vs],[g.FRAGMENT_SHADER,e.fs]]){const h=g.createShader(ty);g.shaderSource(h,s);g.compileShader(h);g.attachShader(q,h);}for(const [i,n] of e.b||[])g.bindAttribLocation(q,i,n);g.linkProgram(q);keep.push(q);
+    if(K)while(!g.getProgramParameter(q,K.COMPLETION_STATUS_KHR)){await new Promise(r=>setTimeout(r,8));if(performance.now()-t>200000)return -1;}const ok=g.getProgramParameter(q,g.LINK_STATUS);return ok?Math.round(performance.now()-t):'FAIL '+g.getProgramInfoLog(q)+[...g.getAttachedShaders(q)].map(h=>g.getShaderInfoLog(h));};});
+  for(const e of all)(res[e.n]=res[e.n]||{})[pass]=await p.evaluate(e=>one(e),e);await p.waitForTimeout(3000);await c.close();}
+ for(const [n,r] of Object.entries(res).sort((a,b)=>b[1].cold-a[1].cold))console.log('PB',String(r.cold).slice(0,200),String(r.warm).slice(0,100),n);
+ for(const k of ['cold','warm'])console.log('PB total',k,Object.values(res).reduce((a,r)=>a+(+r[k]||0),0));process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});
