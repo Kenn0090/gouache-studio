@@ -1,3 +1,15 @@
+## 0.98.28
+
+Kenn: "is there any way we can stop it from freezing while loading the assets for the 3D paint section".
+
+- **Why it froze:** the time went into the graphics driver preparing the app's drawing programs, not into loading pictures. Three programs held every variant at once: the lit model (21 looks, prepared three times per start), the mixing brush (up to 85 s on the Windows test machine, at every start, even when it was never used) and the mask generators (20 s). Others were made at their first use, and each stopped the page until it was ready.
+- **Split programs** (`splitProgram`, `shaderFix` in gpu/shaders.js; `useProg` picks the copy): one program per look (`litProgram`), per mask generator (`msProgs().gen`) and per set of brush features (`mixProg`). One look takes about 0.3 s instead of 12 to 17 s on the test machine. Test prog9828 compares each with the complete program.
+- **Asked for early, waited for beside the page:** `p3ProgsStart()` requests what 3D Paint's first seconds use, together; `progDone()` asks without stopping the page. Opened in another section, the app prepares them quietly after a few seconds (`progLater`).
+- **A look that is not ready:** the 3D view keeps its last picture until the new look can be drawn (`v3Render(F, flip, ask)`; renders and exports still wait). Test progwait9828 plays a slow driver and fails if anything asks too early.
+- **The progress screen ends on slow cards too:** six seconds after everything is loaded, instead of waiting two minutes for smooth frames.
+- Measured on a Windows machine without a graphics card (`tests/e2e/launch-probe.cjs`): start to painting in 3D Paint went from not finished after 3 minutes (with one 45 s freeze) to 32 s, with no stop for a program.
+- The Windows check for pull requests has 60 minutes instead of 20.
+
 ## 0.98.27
 
 From a friend of Kenn's who animates, and Kenn's start-up note.

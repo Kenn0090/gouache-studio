@@ -1,3 +1,10 @@
+## Gouache Studio 0.98.28
+
+- 3D Paint opens much faster and no longer freezes while its shaders load.
+- Starting in any other section is lighter too: brushes and masks are prepared only when needed, or quietly in the background.
+- Changing a model's shader keeps the picture on screen until the new look is ready, instead of stopping the app.
+- The "Getting 3D Paint ready" screen no longer stays for two minutes on slow graphics cards.
+
 ## Gouache Studio 0.98.27
 
 - Animation: copy, cut and paste whole frames. Shift+click a range, then Ctrl+C and Ctrl+V; right-click a frame for more.
