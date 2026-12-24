@@ -137,7 +137,7 @@ With the camera and model still, new grain frames reuse the rendered scene and i
 
 ## Studio lighting and shadow floor
 
-The Shader panel and viewport Settings offer **Soft studio**, **Product** and **Neutral** presets. Adjust the key-light colour, Fill light and Rim light. **Mesh shadows** uses a cached directional shadow map; moving the camera reuses it. Lighting, displacement and opacity changes refresh it when needed.
+The **Lights** button on the 3D view's top bar opens a panel with **Soft studio**, **Product** and **Neutral** presets. Adjust the key-light colour, Fill light and Rim light, and the **Shadow resolution**. **Mesh shadows** uses a cached directional shadow map; moving the camera reuses it. Lighting, displacement and opacity changes refresh it when needed.
 
 Colour strokes over opaque material layers also reuse the shadow map. Alpha and displacement strokes refresh shadows at most about every 80 milliseconds while painting, with a final refresh on release. Without an active key light or shadow floor, shadow rendering is skipped.
 
