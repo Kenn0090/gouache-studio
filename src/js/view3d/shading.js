@@ -63,9 +63,9 @@ function v3DrawOutlines(list,common,F,flip){const eye=v3Eye(),c=v3.cam,dist=Math
 /* (0.95) Hologram and Glass are drawn after the solid parts and blended over them; Fur is grown in shells (the surface drawn again and again, a little further out each time, keeping only the strand dots) */
 const FUR_SHELLS=24,FUR_LEN=.09;
 const VS_3DFUR=VS_3D.replace('vec3 p=aP;','vec3 p=aP+aN*uOutW+uOutD*(0.45+0.55*sin(dot(aP,vec3(3.1,1.7,2.3))+uTime*uWindS));').replace('uniform mat4 uVP;','uniform mat4 uVP; uniform float uOutW; uniform vec3 uOutD; uniform float uTime; uniform float uWindS;');
-let P3FUR=null;
+let P3FUR=null;const furProg=()=>P3FUR||(P3FUR=litProgram(VS_3DFUR,FS_3D));
 function v3KindOf(C,it){if(C.bake)return '';const sh=it.sh||v3ShadeOf(doc);return sh&&sh.kind||'';}
-function v3DrawFur(items,g){if(!items.length)return;if(!P3FUR)P3FUR=prog3(VS_3DFUR,FS_3D);gl.bindVertexArray(g.vao);
+function v3DrawFur(items,g){if(!items.length)return;furProg();gl.bindVertexArray(g.vao);
   for(const [it,U] of items){const P=shParams(it.sh||v3ShadeOf(doc),'fur');
     for(let n=1;n<=FUR_SHELLS;n++){const k=n/FUR_SHELLS,w=P.length*FUR_LEN*k;
       useProg(P3FUR,Object.assign({},U,{uFurK:k,uOutW:w,uOutD:[P.wind*FUR_LEN*.6*k*k,-P.gravity*FUR_LEN*k*k,P.wind*FUR_LEN*.25*k*k],uWindS:P.windSpeed*2}));

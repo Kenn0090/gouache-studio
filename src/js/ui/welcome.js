@@ -14,7 +14,7 @@ const WELCOME_MODES=[['paint','2D Paint','Paint textures on a flat canvas; the 3
 /* (0.98.27, Kenn: "start in 2D paint and then freeze before loading over there") the start-up screen stays until the chosen section is really
    there: it waits for the graphics programs (progsReady, its bar keeps moving), switches behind the screen, and done() lifts it after the first
    picture of the section has been drawn */
-function welcomeStartMode(m,done){let last='',same=0,n=0;const lab=(WELCOME_MODES.find(x=>x[0]===m)||[m,m])[1],msg=document.querySelector('#splash .spmsg');if(msg)msg.textContent='Opening '+lab+'…';
+function welcomeStartMode(m,done){let last='',same=0,n=0;const lab=(WELCOME_MODES.find(x=>x[0]===m)||[m,m])[1],msg=document.querySelector('#splash .spmsg');if(msg)msg.textContent='Opening '+lab+'…';if(m==='p3d')p3ProgsStart();
   const after=k=>k?requestAnimationFrame(()=>after(k-1)):done&&done(),t0=performance.now();
   const go=()=>{if(ui.mode!=='paint'||window.__gsOpened){after(1);return;}if(!progsReady()&&performance.now()-t0<P3R_PROGS){setTimeout(go,60);return;}
     requestAnimationFrame(()=>setTimeout(()=>{try{if(ui.mode==='paint'&&!window.__gsOpened)setMode(m,true);}catch(e){console.error('start in '+m,e);}after(3);},0));};

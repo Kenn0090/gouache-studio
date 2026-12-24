@@ -525,7 +525,7 @@ void main(){ ivec2 sz=textureSize(uSrc,0); int n=uAxis==0?sz.y:sz.x; int k=int(g
    (progOk). Asking right away made the page wait for each one in turn, which took seconds at start-up on some graphics drivers. */
 const glParallel=gl.getExtension('KHR_parallel_shader_compile');
 function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}
-function progOk(prog){if(prog._ok)return prog;if(prog._sh){for(const sh of prog._sh)if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));}
+function progOk(prog){if(prog.pick){progOk(prog.pick({}));return prog;}if(prog._ok)return prog;if(prog._sh){for(const sh of prog._sh)if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));}
   if(!gl.getProgramParameter(prog.p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog.p));prog._ok=true;prog._sh=null;return prog;}
 /* Height needs one half-float value plus coverage, rather than three copies of the value.
    RG16F avoids WebView2/D3D11's single-resource limit at 16K, preserving both 16-bit values. */
@@ -547,6 +547,26 @@ void main(){gsOriginalMain();if(gsPackedOut){if(gsPackedTint!=0){vec4 c=texelFet
 function packedProgram(prog){if(prog.packedShader)return prog;if(!prog.packedVariant){if(!prog.fs)throw new Error('This graphics operation does not support packed height.');const names=new Set(),fs=packedShaderSource(prog.fs,true,names,!!prog.decodeOnly),vs=packedShaderSource(prog.vs||VS_FULL,false,names),p=program(fs,vs,prog.head);
     Object.assign(p,{packedShader:true,packNames:[...names],defaults:prog.defaults,tiled:prog.tiled,_n:prog._n,isStamp:prog.vs===VS_STAMP||!!prog.isStamp});prog.packedVariant=p;}return prog.packedVariant;}
 function program(fs,vs,head){const p=gl.createProgram(),v=compile(gl.VERTEX_SHADER,vs||VS_FULL),f=compile(gl.FRAGMENT_SHADER,(head||FS_HEAD)+fs);gl.attachShader(p,v);gl.attachShader(p,f);gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);return {p,locs:{},fs,vs,_sh:[v,f]};}
+/* (0.98.28, Kenn: "is there any way we can stop it from freezing while loading the 3D paint section") a few drawing programs held every look,
+   brush kind or generator at once, and the card's driver took up to a minute to prepare one of them. A split program is prepared one kind at a
+   time, when that kind is first needed: `key` says which kind the inputs ask for, `make` writes the shorter program. It is used like any other
+   program (useProg picks the copy). */
+function splitProgram(fs,vs,key,make,extra){const made=new Map();
+  return Object.assign({locs:{},fs,vs,made,pick(u){const k=key(u);let p=made.get(k);if(!p){p=make(k);for(const n of ['decodeOnly','tiled','_n'])if(this[n]!==undefined)p[n]=this[n];made.set(k,p);}return p;}},extra||{});}
+/* a uniform fixed to one value, so the driver drops everything that value never reaches */
+function shaderFix(src,type,name,val){const a=`uniform ${type} ${name};`;if(!src.includes(a))throw new Error('No input to fix: '+name);return src.replace(a,`const ${type} ${name}=${val};`);}
+const uNum=v=>v==null?0:typeof v==='object'&&v.int!==undefined?v.int:+v;
+/* the copy that drawing with these inputs will use (the same choice as useProg) */
+const progNeedsPacked=u=>Object.values(u).some(v=>v instanceof WebGLTexture&&(gpuTextureTargets.get(v)?.packed||gpuTextureTargets.get(v)?.mono));
+function progFor(prog,u,packed){if(prog.pick)prog=prog.pick(u);return packed||progNeedsPacked(u)?packedProgram(prog):prog;}
+/* asking whether the driver has finished does not wait; anything else about an unfinished program does */
+function progDone(p){if(p.pick||p._ok||p._done||!glParallel||gl.isContextLost())return true;return p._done=!!gl.getProgramParameter(p.p,glParallel.COMPLETION_STATUS_KHR);}
+/* programs worth having ready, prepared one after another while nothing else is going on */
+const progIdle={list:[],now:null,on:false};
+function progLater(fns){if(!glParallel||navigator.webdriver&&!window.__progIdle)return;progIdle.list.push(...fns);if(!progIdle.on){progIdle.on=true;setTimeout(progIdleTick,50);}}
+function progIdleTick(){const I=progIdle;if(gl.isContextLost()){I.on=false;I.list=[];return;}
+  if(I.now&&!progDone(I.now)||stroke||typeof p3r!=='undefined'&&p3r.on){setTimeout(progIdleTick,120);return;}
+  I.now=null;const f=I.list.shift();if(!f){I.on=false;return;}try{I.now=f()||null;}catch(e){console.warn('graphics program',e);}setTimeout(progIdleTick,30);}
 const P={
   stamp:program(FS_STAMP,VS_STAMP), smudge:program(FS_SMUDGE,VS_STAMP), merge:program(FS_MERGE), comp:program(FS_COMP),
   view:program(FS_VIEW,VS_VIEW), resample:program(FS_RESAMPLE), axf:program(FS_AXF), adjust:program(FS_ADJUST), blur:program(FS_BLUR),

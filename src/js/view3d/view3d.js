@@ -402,7 +402,9 @@ const FS_3DRING=`in vec3 vP; in vec3 vN; in vec2 vT; in vec4 vTan; uniform vec4 
 void main(){ vec3 d=vP-uRing.xyz; float L=length(d),r=uRing.w; if(dot(normalize(vN),uRingN)<-0.15||abs(dot(d,uRingN))>0.85*r) discard;
   float w=max(fwidth(L),1e-7),e=abs(L-r),a=1.0-smoothstep(w*0.6,w*1.6,e),b=1.0-smoothstep(w*1.6,w*3.0,e); if(b<0.01) discard;
   o=vec4(vec3(a),max(a,b*0.55)); }`;
-const P3={mesh:Object.assign(prog3(VS_3D,FS_3D),{decodeOnly:true}),line:prog3(VS_3D,FS_3DLINE),uv:prog3(VS_UV,FS_3DLINE),sel:prog3(VS_3D,FS_3DSEL),ring:prog3(VS_3D,FS_3DRING),wave:prog3(VS_3D,FS_3DWAVE)};
+/* the lit model, one program per look (uSh): all twenty-one looks in one program took the driver 12 to 45 s, one look takes about 0.3 */
+const litProgram=(vs,fs,extra)=>splitProgram(fs,vs,u=>uNum(u.uSh),k=>prog3(vs,shaderFix(fs,'int','uSh',k)),extra);
+const P3={mesh:litProgram(VS_3D,FS_3D,{decodeOnly:true}),line:prog3(VS_3D,FS_3DLINE),uv:prog3(VS_UV,FS_3DLINE),sel:prog3(VS_3D,FS_3DSEL),ring:prog3(VS_3D,FS_3DRING),wave:prog3(VS_3D,FS_3DWAVE)};
 
 /* ---- settings (kept in the document) ---- */
 const V3D_DEFAULTS={model:'plane',detail:0,unlit:null,uvs:1,disp:0,paintAlign:'wrap',alignV:2,noBack:true,sunAz:40,sunEl:45,sunI:1,skyI:1,expo:1,bg:'dark',clip:true,wire:false,wireOnly:false,showUV:false,litUV:false,spin:false,fov:40,ortho:false,
@@ -442,9 +444,10 @@ const v3Work={copies:0,partialCopies:0,copyPixels:0,mipPixels:0,scenes:0,postPas
 let P_V3MIP=null;
 /* Draw into a separate patch before copying to a mip level: sampling an attached texture would be feedback.
    Power-of-two levels use the same 2x2 average as generateMipmap; odd dimensions keep the driver's path. */
-function v3PatchMips(t,r){if(!P_V3MIP)P_V3MIP=program(`uniform sampler2D uSrc; uniform int uLevel; uniform vec2 uOrigin;
+function v3MipProg(){return P_V3MIP||(P_V3MIP=program(`uniform sampler2D uSrc; uniform int uLevel; uniform vec2 uOrigin;
 void main(){ ivec2 p=(ivec2(gl_FragCoord.xy)+ivec2(uOrigin))*2, sz=textureSize(uSrc,uLevel)-1;
-o=(texelFetch(uSrc,min(p,sz),uLevel)+texelFetch(uSrc,min(p+ivec2(1,0),sz),uLevel)+texelFetch(uSrc,min(p+ivec2(0,1),sz),uLevel)+texelFetch(uSrc,min(p+ivec2(1),sz),uLevel))*0.25; }`);
+o=(texelFetch(uSrc,min(p,sz),uLevel)+texelFetch(uSrc,min(p+ivec2(1,0),sz),uLevel)+texelFetch(uSrc,min(p+ivec2(0,1),sz),uLevel)+texelFetch(uSrc,min(p+ivec2(1),sz),uLevel))*0.25; }`));}
+function v3PatchMips(t,r){v3MipProg();
   /* texelFetch at levels above zero is only valid while the sampler exposes mip levels.
      The canvas returns pooled images to LINEAR after drawing; the 3D textures already use mips. */
   gl.bindTexture(gl.TEXTURE_2D,t.tex);const minFilter=texParam(gl.TEXTURE_MIN_FILTER);
@@ -643,13 +646,20 @@ function v3DrawWire(g,list,common){gl.bindVertexArray(g.evao);const op=wireOpaci
     for(const it of list){if(!it.count)continue;let r;if(it.start===0&&it.count*3===g.count)r={b:g.eb,count:g.ecount};else{const key=it.start+':'+it.count,cache=g.wireRanges||(g.wireRanges=new Map());r=cache.get(key);if(!r){const edges=meshEdges({idx:v3.mesh.idx.subarray(it.start*3,(it.start+it.count)*3)}),b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,edges,gl.STATIC_DRAW);r={b,count:edges.length};cache.set(key,r);}}
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,r.b);useProg(P3.line,{...common,uCol:wireColA()});gl.drawElements(gl.LINES,r.count,gl.UNSIGNED_INT,0);}}
   finally{gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.eb);if(op){gl.disable(gl.BLEND);gl.depthMask(true);}}}
-function v3Render(F,flip){const g=v3.gpu;if(!g)return;gl.blendEquation(gl.FUNC_ADD);v3Work.scenes++;F.sceneFlip=!!flip;const C=v3Ctx(F.time),{s,bake}=C,list=v3List(C),wireOnly=ui.mode==='p3d'&&s.wire&&s.wireOnly,SU=wireOnly?{}:studioShadowPrepare(C,list),BV=!wireOnly&&typeof bevelPreviewOn==='function'&&bevelPreviewOn()&&!(bk.fold>0)?bevelPreviewGPU(v3.mesh):null;
+/* ask = true (the views on screen): when a program for this picture is still being prepared, nothing is drawn and it returns false, so the view
+   keeps its last picture instead of stopping the page until the driver is done (0.98.28). Renders and exports always wait. */
+function v3Render(F,flip,ask){const g=v3.gpu;if(!g)return;gl.blendEquation(gl.FUNC_ADD);const C=v3Ctx(F.time),{s,bake}=C,list=v3List(C),wireOnly=ui.mode==='p3d'&&s.wire&&s.wireOnly,waiting=ask&&!progDone(studioShadowProg()),SU=wireOnly||waiting?{}:studioShadowPrepare(C,list),BV=!wireOnly&&typeof bevelPreviewOn==='function'&&bevelPreviewOn()&&!(bk.fold>0)?bevelPreviewGPU(v3.mesh):null;
   const activeRange=!bake&&ui.mode==='p3d'&&typeof p3Range==='function'?p3Range():null,safeMip=activeRange&&typeof seamMipLimit==='function'?seamMipLimit(activeRange):null;
+  const {mv,T0,eye}=C,V=m4look(eye,[v3.cam.tx,v3.cam.ty,v3.cam.tz],[0,1,0]),Pm=v3Proj(F.w/F.h,.02,100);if(flip)Pm[5]=-Pm[5];const VP=m4mul(Pm,V);
+  const common={...SU,uVP:{m4:VP},uUVs:bake?1:(p3.udim||p3.ua?1:s.uvs),uUseUDIM:false,uUDIMTile:[0,0],uH:T0.height&&s.disp?T0.height.tex:dummy,uDisp:s.disp*.3,uUseH:!!(!bake&&T0.height&&s.disp&&doc.maps.includes('height')),...(typeof bakePreviewUniforms==='function'?bakePreviewUniforms():{uBakeWave:false,uBakeWaveT:0,uBakeWaveAmp:0,uBakeWaveMinY:-1,uBakeWaveMaxY:1,uBakeWaveColor:[226/255,164/255,83/255]})};
+  const itemU=new Map();if(!wireOnly)for(const it of list)if(it.T&&it.T.base&&it.count){const kd=v3KindOf(C,it);
+    itemU.set(it,v3MeshU(C,common,it,flip,kd!=='hologram'&&kd!=='glass'&&safeMip&&it.start===activeRange.start&&it.count===activeRange.count?safeMip:null));}
+  if(ask){let n=waiting?1:0;for(const U of itemU.values())for(const pr of [P3.mesh,...(BV?[bevelPreviewProgram()]:[]),...(uNum(U.uSh)===11?[furProg()]:[])])if(!progDone(progFor(pr,U)))n++;
+    if(n){if(!F.shown){const b=BG3[s.bg]||BG3.dark;gl.bindFramebuffer(gl.FRAMEBUFFER,F.rf);gl.clearColor(b[0],b[1],b[2],1);gl.clear(gl.COLOR_BUFFER_BIT);}v3.progWait=true;setTimeout(()=>{v3.dirty=true;requestRender();},40);return false;}}
+  v3.progWait=false;F.shown=true;v3Work.scenes++;F.sceneFlip=!!flip;
   gl.bindFramebuffer(gl.FRAMEBUFFER,F.ms);gl.viewport(0,0,F.w,F.h);const bg=BG3[s.bg]||BG3.dark,tr=!!(v3.transparent);gl.clearColor(bg[0],bg[1],bg[2],tr?0:1);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
-  const {mv,T0,eye}=C,V=m4look(eye,[v3.cam.tx,v3.cam.ty,v3.cam.tz],[0,1,0]),Pm=v3Proj(F.w/F.h,.02,100);if(flip)Pm[5]=-Pm[5];const VP=m4mul(Pm,V);
   if(!tr&&!v3.bunlitBg&&typeof envDrawBg==='function')envDrawBg(F,VP,flip);
-  const common={...SU,uVP:{m4:VP},uUVs:bake?1:(p3.udim||p3.ua?1:s.uvs),uUseUDIM:false,uUDIMTile:[0,0],uH:T0.height&&s.disp?T0.height.tex:dummy,uDisp:s.disp*.3,uUseH:!!(!bake&&T0.height&&s.disp&&doc.maps.includes('height')),...(typeof bakePreviewUniforms==='function'?bakePreviewUniforms():{uBakeWave:false,uBakeWaveT:0,uBakeWaveAmp:0,uBakeWaveMinY:-1,uBakeWaveMaxY:1,uBakeWaveColor:[226/255,164/255,83/255]})};
   if(s.wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);}gl.bindVertexArray(g.vao);
   const alphaItems=[],furItems=[];
   for(const it of list){const T=it.T||{},base=T.base||null;if(!base||!it.count)continue;
@@ -657,8 +667,7 @@ function v3Render(F,flip){const g=v3.gpu;if(!g)return;gl.blendEquation(gl.FUNC_A
       useProg(P3.line,Object.assign({},common,{uCol:[0,0,0,0],uUseUDIM:!!it.udim,uUDIMTile:it.udim?[it.udim.u,it.udim.v]:[0,0]}));gl.colorMask(false,false,false,false);
       try{gl.drawElements(gl.TRIANGLES,it.count*3,gl.UNSIGNED_INT,it.start*12);}finally{gl.colorMask(true,true,true,true);}continue;}
     const kd=v3KindOf(C,it);if(kd==='hologram'||kd==='glass'){alphaItems.push(it);continue;}
-    const itSafeMip=safeMip&&it.start===activeRange.start&&it.count===activeRange.count?safeMip:null;
-    const U=v3MeshU(C,common,it,flip,itSafeMip),previewU=BV&&bk.opts?.bevel?.on&&bk.res.normal?.tex===U.uNrm?{...U,uHas:{int:U.uHas.int&~4}}:U,rounded=BV?bevelScreen(BV,g,common,previewU,F):null;
+    const U=itemU.get(it),previewU=BV&&bk.opts?.bevel?.on&&bk.res.normal?.tex===U.uNrm?{...U,uHas:{int:U.uHas.int&~4}}:U,rounded=BV?bevelScreen(BV,g,common,previewU,F):null;
     gl.bindVertexArray(g.vao);useProg(rounded?bevelPreviewProgram():P3.mesh,rounded?{...U,uNrm:rounded.tex}:U);gl.drawElements(gl.TRIANGLES,it.count*3,gl.UNSIGNED_INT,it.start*12);
     if(kd==='fur')furItems.push([it,U]);}
   if(typeof bakePreviewWaveActive==='function'&&bakePreviewWaveActive()){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -697,18 +706,20 @@ function draw3D(){if(!v3.on)return;if(v3.pop){drawPop();return;}const pane=$('#p
   const ps=nav?.6:paintScale(),lite=!!((stroke||nav)&&ps<1&&!v3.rt),W=lite?Math.max(1,Math.round(w*ps)):w,H=lite?Math.max(1,Math.round(h*ps)):h,F=v3Targets(W,H,lite);
   /* Ray traced mode: a sample more each frame until it is clean (the normal view meanwhile while it prepares) */
   const rtr=v3.rt&&!v3s().wire&&!v3Unlit()&&ui.mode!=='bake'&&ui.mode!=='convert'&&typeof rtViewDraw==='function'?rtViewDraw(F):null;
-  if(rtr===true)requestRender();else if(rtr===null){if(v3.dirty){v3Render(F);v3.dirty=false;}else if(v3.postDirty){if(!v3Post(F,true))v3Render(F);v3.postDirty=false;}}
+  if(rtr===true)requestRender();else if(rtr===null){if(v3.dirty){if(v3Render(F,false,true)!==false)v3.dirty=false;}else if(v3.postDirty){if(!v3Post(F,true))v3Render(F);v3.postDirty=false;}}
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,F.rf);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);gl.blitFramebuffer(0,0,W,H,x0,0,x0+w,h,gl.COLOR_BUFFER_BIT,lite?gl.LINEAR:gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   if(v3s().spin&&!v3.drag){v3.cam.yaw+=.006;v3.dirty=true;requestRender();}}
 /* the model's UV layout over the 2D canvas */
 /* (0.40, Kenn) the flat view can show the model lit, as if the mesh were laid out flat: the same shading as the 3D view,
    drawn where each triangle sits in the UV layout */
 const VS_FLAT=VS_3D.replace('uniform mat4 uVP;','uniform mat4 uVP; uniform vec2 uOrigin; uniform vec2 uExtent; uniform vec2 uViewport;').replace('gl_Position=uVP*vec4(p,1.0);','vec2 q=uOrigin+aT*uExtent; gl_Position=vec4(q.x/uViewport.x*2.0-1.0,1.0-q.y/uViewport.y*2.0,0.0,1.0);');
-let P3FLAT=null;
-function v3DrawLitUV(){const C=v3Ctx();if(C.bake||!v3.gpu)return;const list=v3List(C),d=dprNow(),z=view.zoom;if(!P3FLAT)P3FLAT=Object.assign(prog3(VS_FLAT,FS_3D),{decodeOnly:true});
+let P3FLAT=null;const flatProg=()=>P3FLAT||(P3FLAT=litProgram(VS_FLAT,FS_3D,{decodeOnly:true}));
+function v3DrawLitUV(){const C=v3Ctx();if(C.bake||!v3.gpu)return;const list=v3List(C),d=dprNow(),z=view.zoom;flatProg();
   const common={uVP:{m4:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},uUVs:1,uH:dummy,uDisp:0,uUseH:false,uOrigin:[view.x*d+stageOx(d),view.y*d],uExtent:[doc.w*z*d,doc.h*z*d],uViewport:[cv.width,cv.height]};
+  const items=list.filter(it=>it.T&&it.T.base&&it.count).map(it=>[it,Object.assign(v3MeshU(C,common,it,false),{uClip:false})]);
+  if(items.map(([,U])=>progDone(progFor(P3FLAT,U))).includes(false)){setTimeout(()=>requestRender(),40);return;}/* the flat view stays unlit until the driver has the program */
   bindTarget(null);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.bindVertexArray(v3.gpu.vao);
-  for(const it of list){if(!it.T||!it.T.base||!it.count)continue;useProg(P3FLAT,Object.assign(v3MeshU(C,common,it,false),{uClip:false}));gl.drawElements(gl.TRIANGLES,it.count*3,gl.UNSIGNED_INT,it.start*12);}
+  for(const [it,U] of items){useProg(P3FLAT,U);gl.drawElements(gl.TRIANGLES,it.count*3,gl.UNSIGNED_INT,it.start*12);}
   gl.bindVertexArray(vao);gl.disable(gl.BLEND);}
 function drawUVOverlay(){if(!v3.on||!v3.gpu)return;if(v3s().litUV&&ui.mode!=='bake'&&ui.mode!=='convert')v3DrawLitUV();if(!v3s().showUV)return;const d=dprNow(),z=view.zoom;
   bindTarget(null);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.bindVertexArray(v3.gpu.evao);
@@ -923,7 +934,7 @@ function pop3D(out,quiet){if(out){if(v3.pop)return;const w=window.open('about:bl
 function drawPop(){const p=v3.pop;if(p.win.closed){pop3D(false);return;}const dpr=p.win.devicePixelRatio||1,w=Math.max(1,Math.round(p.win.innerWidth*dpr)),h=Math.max(1,Math.round(p.win.innerHeight*dpr));
   if(p.cv.width!==w||p.cv.height!==h){p.cv.width=w;p.cv.height=h;v3.dirty=true;}
   if(!v3.mesh)v3LoadModel();v3Refresh();const F=v3Targets(w,h);
-  if((v3.dirty||v3.postDirty)&&!p.busy){if(v3.dirty||F.sceneFlip!==true||!v3Post(F,true))v3Render(F,true);v3.dirty=false;v3.postDirty=false;p.busy=true;
+  if((v3.dirty||v3.postDirty)&&!p.busy){if((v3.dirty||F.sceneFlip!==true||!v3Post(F,true))&&v3Render(F,true,true)===false)return;v3.dirty=false;v3.postDirty=false;p.busy=true;
     asyncRead(F.rf,0,0,w,h,gl.UNSIGNED_BYTE,Uint8Array,w*h*4,buf=>{p.busy=false;if(v3.pop!==p||p.cv.width!==w||p.cv.height!==h){requestRender();return;}
       p.ctx.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer),w,h),0,0);if(v3.dirty||v3.postDirty)requestRender();});}
   if(v3s().spin&&!v3.drag){v3.cam.yaw+=.006;v3.dirty=true;requestRender();}}

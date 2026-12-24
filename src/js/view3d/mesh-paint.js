@@ -307,7 +307,8 @@ let v3PickQ=null;
    for the graphics card. The pick runs at once on the key press and then at most once a frame (no more 60 ms pause). */
 const v3PB={key:'',w:0,h:0,sc:2,data:null,fb:null,t:null,rb:null};
 function v3PickBufKey(hit){const r=hit.getBoundingClientRect(),s=v3s(),c=v3.cam;return [Math.round(r.width),Math.round(r.height),c.tx,c.ty,c.tz,c.yaw,c.pitch,c.dist,c.roll||0,s.fov,s.ortho?1:0,s.disp,s.uvs,v3.gpu&&v3.gpu.count,v3.mesh&&v3.mesh.verts,ui.mode,p3.udim?1:0,p3.ua?1:0].join(',');}
-function v3PickBuild(hit){const g=v3.gpu;if(!g||!v3.mesh)return false;if(!P3PICK)P3PICK=prog3(VS_3DD,FS_3DPICK);
+const v3PickProg=()=>P3PICK||(P3PICK=prog3(VS_3DD,FS_3DPICK));
+function v3PickBuild(hit){const g=v3.gpu;if(!g||!v3.mesh)return false;v3PickProg();
   const r=hit.getBoundingClientRect(),W=Math.max(1,r.width),H=Math.max(1,r.height),bw=Math.max(1,Math.ceil(W/v3PB.sc)),bh=Math.max(1,Math.ceil(H/v3PB.sc));
   if(!v3PB.fb||v3PB.w!==bw||v3PB.h!==bh){if(v3PB.fb){gl.deleteFramebuffer(v3PB.fb);gl.deleteTexture(v3PB.t);gl.deleteRenderbuffer(v3PB.rb);}
     v3PB.t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,v3PB.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,bw,bh,0,gl.RGBA,gl.FLOAT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);

@@ -65,7 +65,7 @@ function p3ReadyWarmEnd(){const w=p3r.w;p3r.w=null;p3r.warm='done';if(!w||w.step
   if(w.u0!=null)p3WarmUndo(w.u0).then(()=>{hist.redo=w.redo;if(typeof renderHistory==='function')try{renderHistory();}catch(e){}});if(typeof brushLineAnchor!=='undefined')brushLineAnchor=w.anchor;if(typeof renderHistory==='function')try{renderHistory();}catch(e){}v3.dirty=true;requestRender(true);}
 function p3ReadyTick(t){if(!p3r.on)return;if(ui.mode!=='p3d'){p3ReadyEnd('left');return;}
   /* (0.98.27) first let this screen show, then wait for the card's driver without blocking the page */
-  if(!p3r.progs){if(++p3r.shown>2&&(progsReady()||t-p3r.t0>P3R_PROGS))p3r.progs=true;p3ReadyPaint();if(t-p3r.t0>5000)p3r.el.querySelector('.p3r-skip').hidden=false;if(p3r.progs)requestRender(true);p3r.raf=requestAnimationFrame(p3ReadyTick);return;}
+  if(!p3r.progs){if(p3r.shown===2){p3ProgsStart();p3r.own=p3ProjectProgs();}if(++p3r.shown>3&&(progsReady()&&p3r.own.every(progDone)||t-p3r.t0>P3R_PROGS))p3r.progs=true;p3ReadyPaint();if(t-p3r.t0>5000)p3r.el.querySelector('.p3r-skip').hidden=false;if(p3r.progs)requestRender(true);p3r.raf=requestAnimationFrame(p3ReadyTick);return;}
   const dt=p3r.last?t-p3r.last:0;p3r.last=t;const busy=(typeof busyJobs!=='undefined'&&busyJobs.size)||(typeof loadDepth!=='undefined'&&loadDepth>0);
   const worked=p3ReadyWork();
   /* a smooth frame: drawn quickly with nothing left to build */
@@ -79,9 +79,22 @@ function p3ReadyTick(t){if(!p3r.on)return;if(ui.mode!=='p3d'){p3ReadyEnd('left')
    2D page on it, because this screen could only appear after that frame. Asking whether a program is ready does not wait, so nothing is drawn
    until they are (p3rHold, asked by frame()). Drivers that cannot tell are not waited for. */
 const P3R_PROGS=60000;
-function progsReady(){if(!glParallel||gl.isContextLost())return true;for(const p of [...Object.values(P),...Object.values(P3)])if(p&&p.p&&!p._ok&&!gl.getProgramParameter(p.p,glParallel.COMPLETION_STATUS_KHR))return false;return true;}
+/* (0.98.28) the programs 3D Paint uses in its first seconds, asked for together: the driver works on them at the same time, beside the page. Before,
+   each was made at its first use, and every one of them stopped the page for up to a second (the lit model for up to 45). */
+let p3Progs=null;
+function p3ProgsStart(){if(p3Progs)return p3Progs;const L=[];const add=f=>{try{const r=f();for(const p of r&&r.p!==undefined||r&&r.pick?[r]:Object.values(r||{}))if(p&&p.p)L.push(p);}catch(e){console.warn('graphics program',e);}};
+  add(()=>P3.mesh.pick({}));add(()=>packedProgram(P3.mesh.pick({})));if(v3s().litUV){add(()=>flatProg().pick({}));add(()=>packedProgram(flatProg().pick({})));}
+  for(const f of [studioShadowProg,seamPadProgs,seamLodProg,envProgs,v3MipProg,fillPosProgs,uvmDownProg,v3PickProg,matPreviewProg,msProgs])add(f);return p3Progs=L;}
+/* the looks and mask generators the open project uses, besides the standard ones */
+function p3ProjectProgs(){const L=[];try{const looks=new Set([v3ShadeOf(doc)]);for(const S of p3.sets||[])if(S.state?.doc)looks.add(v3ShadeOf(S.state.doc));
+    for(const sh of looks)if(sh){const p=P3.mesh.pick(shadeUniforms(sh));L.push(p,packedProgram(p));}
+    if(doc.root)for(const n of everyNode())for(const r of n.mask&&n.mask.stack||[])if(r.kind==='gen'&&r.p)L.push(msProgs().gen.pick({uG:{int:Math.max(0,MS_GENS.findIndex(g=>g[0]===r.p.g))}}));}catch(e){}return L;}
+function progsReady(){if(!glParallel||gl.isContextLost())return true;let ok=true;for(const p of [...Object.values(P),...Object.values(P3),...(p3Progs||[])])if(p&&!progDone(p))ok=false;return ok;}
 const p3rHold=()=>p3r.on&&!p3r.progs&&ui.mode==='p3d';
 /* when it comes up: the tab is opened, a project opens or a new one starts */
 {const sm=setMode;setMode=function(m){const was=ui.mode,r=sm.apply(this,arguments);if(r!==false&&m==='p3d'&&was!=='p3d'&&p3.started)p3ReadyShow('Opening the 3D Paint tab');return r;};}
 {const op=openP3Project;openP3Project=async function(buf,name){const r=await op.apply(this,arguments);if(ui.mode==='p3d'&&p3.started)p3ReadyShow('Opening '+(p3.name||name||'the project'));return r;};}
 {const np=p3NewProject;p3NewProject=async function(){const r=await np.apply(this,arguments);if(ui.mode==='p3d'&&p3.started)p3ReadyShow('Starting the new project');return r;};}
+
+/* opened in another section: get 3D Paint's programs ready quietly, so going there later does not wait */
+if(!/[?&]debug\b/.test(location.search)&&!navigator.webdriver)setTimeout(()=>progLater([()=>{p3ProgsStart();return null;}]),8000);

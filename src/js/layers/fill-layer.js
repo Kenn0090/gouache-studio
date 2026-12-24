@@ -135,13 +135,14 @@ void main(){ ivec2 p=ivec2(gl_FragCoord.xy),s=textureSize(uSrc,0); vec4 c=texelF
   }
   o=uTangent?nearest:(acc.a>0.0?vec4(acc.rgb/acc.a,1.0):vec4(0.0)); }`;
 let P_FILLPOS=null,fillPosC=null,fillPosLimit='';
+function fillPosProgs(){return P_FILLPOS||(P_FILLPOS={pos:prog3(VS_FILLPOS,'in vec3 vP; in vec3 vN; in vec4 vTan; void main(){ o=vec4(vP,1.0); }'),nrm:prog3(VS_FILLPOS,'in vec3 vP; in vec3 vN; in vec4 vTan; void main(){ o=vec4(normalize(vN),1.0); }'),tan:prog3(VS_FILLPOS,'in vec4 vTan; void main(){ o=vec4(vTan.xyz,vTan.w<0.0?-1.0:1.0); }'),dil:program(FS_FILLDIL)});}
 function fillPosMaps(){const m=v3.mesh,g=v3.gpu;if(!m||!g||m.noUV)return null;const R=ui.mode==='p3d'&&typeof p3Range==='function'?p3Range():{start:0,count:m.idx.length/3},uvs=(v3s().uvs)||1;
   const key=[m.name,m.idx.length,R.start,R.count,doc.w,doc.h,uvs].join();if(fillPosC&&fillPosC.key===key&&fillPosC.m===m)return fillPosC;
   /* The desktop renderer cannot allocate a 2 GiB or larger image. Position maps use four 32-bit channels. */
   if(doc.w*doc.h>=134217728){if(fillPosLimit!==key){fillPosLimit=key;toast('3D projection needs smaller textures on this renderer. At 16K, use UV projection.');}return null;}
   fillPosLimit='';
   if(fillPosC){disposeTarget(fillPosC.pos);disposeTarget(fillPosC.nrm);disposeTarget(fillPosC.tan);}
-  if(!P_FILLPOS)P_FILLPOS={pos:prog3(VS_FILLPOS,'in vec3 vP; in vec3 vN; in vec4 vTan; void main(){ o=vec4(vP,1.0); }'),nrm:prog3(VS_FILLPOS,'in vec3 vP; in vec3 vN; in vec4 vTan; void main(){ o=vec4(normalize(vN),1.0); }'),tan:prog3(VS_FILLPOS,'in vec4 vTan; void main(){ o=vec4(vTan.xyz,vTan.w<0.0?-1.0:1.0); }'),dil:program(FS_FILLDIL)};
+  fillPosProgs();
   /* 32-bit float images must be read unfiltered (nearest), or they read as zero */
   const mk=depth=>{const t=makeTarget(doc.w,doc.h,depth,false);gl.bindTexture(gl.TEXTURE_2D,t.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t;},pos=mk(32),nrm=mk(32),tan=mk(16),tmp=mk(32);
   for(const [t,pr] of [[pos,P_FILLPOS.pos],[nrm,P_FILLPOS.nrm],[tan,P_FILLPOS.tan]]){clearTarget(t,[0,0,0,0]);
@@ -424,7 +425,8 @@ function matSgValues(f){const val=k=>{const s=f.maps?.[k];return s&&s.on&&s.src=
   const bd=Dl.map(x=>x*oms/(1-.04)/Math.max(1-m,1e-4)),bs=Sl.map(x=>(x-.04*(1-m))/Math.max(m,1e-4));
   const B=[0,1,2].map(i=>Math.min(1,Math.max(0,bd[i]+(bs[i]-bd[i])*m*m)));
   return {color:B.map(x=>Math.pow(x,1/2.2)),metal:m,rough:Math.min(1,Math.max(0,1-g))};}
-function matPreviewPixels(f,I,S){if(!P_MATPREVIEW)P_MATPREVIEW=program(FS_MATPREVIEW);const U={uSize:[S,S],uColor:f.maps?.base?.on?(f.maps.base.c||[.7,.7,.7]):[.72,.72,.72],uR:f.maps?.rough?.on?(f.maps.rough.v??.5):.5,uM:f.maps?.metal?.on?(f.maps.metal.v??0):0,uH:f.hStr??1},keys=['base','rough','metal','height','normal'],rots=[];
+const matPreviewProg=()=>P_MATPREVIEW||(P_MATPREVIEW=program(FS_MATPREVIEW));
+function matPreviewPixels(f,I,S){matPreviewProg();const U={uSize:[S,S],uColor:f.maps?.base?.on?(f.maps.base.c||[.7,.7,.7]):[.72,.72,.72],uR:f.maps?.rough?.on?(f.maps.rough.v??.5):.5,uM:f.maps?.metal?.on?(f.maps.metal.v??0):0,uH:f.hStr??1},keys=['base','rough','metal','height','normal'],rots=[];
   if(doc.workflow==='spec'){const sg=matSgValues(f);U.uColor=sg.color;U.uR=sg.rough;U.uM=sg.metal;}
 for(const k of keys){const m=f.maps?.[k],name=k[0].toUpperCase()+k.slice(1),on=!!(m?.on&&m.src!=='value'&&I[k]?.tex);U['u'+name]=on?I[k].tex:dummy;U['u'+name+'On']={int:on?1:0};U['u'+name+'Tile']=[m?.tile??1,m?.tile??1];rots.push((m?.rot||0)*Math.PI/180);}U.uRot=rots.slice(0,4);U.uNormalRot=rots[4];const t=makeTarget(S,S,8,false);try{run(P_MATPREVIEW,t,U);const d=captureRegionNow(t,0,0,S,S).data;for(let i=0;i<d.length;i+=4)if(d[i+3]){const a=255/d[i+3];d[i]=Math.min(255,Math.round(d[i]*a));d[i+1]=Math.min(255,Math.round(d[i+1]*a));d[i+2]=Math.min(255,Math.round(d[i+2]*a));}return d;}finally{disposeTarget(t);}}
 function matPreviewEl(getF,getImgs,size,scale){const S0=size||96,S=scale?Math.round(S0*scale):Math.min(1024,Math.max(256,Math.round(S0*Math.max(window.devicePixelRatio||1,4)))),cv2=el('canvas',{class:'matprev',width:S,height:S,style:'width:'+S0+'px;height:'+S0+'px','aria-hidden':'true'});

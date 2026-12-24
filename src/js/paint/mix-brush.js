@@ -71,7 +71,15 @@ const FS_MIXWET=CH_BRUSH+`uniform float uAlpha; uniform float uWetSet;
 void main(){ o=vec4(clamp(brushMask(gl_FragCoord.xy)*uAlpha*uWetSet,0.0,1.0),0.0,0.0,0.0); }`;
 const FS_MIXDRY=`uniform sampler2D uSrc; uniform float uStep;
 void main(){ o=vec4(max(texelFetch(uSrc,ivec2(gl_FragCoord.xy),0).r-uStep,0.0),0.0,0.0,0.0); }`;
-P.mixload=program(FS_MIXLOAD,VS_FULL);P.mixdab=program(FS_MIXDAB,VS_STAMP);P.mixwet=program(FS_MIXWET,VS_STAMP);P.mixdry=program(FS_MIXDRY);P.mixcomp=program(FS_MIXCOMP,VS_STAMP);
+/* (0.98.28) the paint dab looks at the brush shape nine times for its raised ridges, each time with every kind of brush in it, and the driver took
+   up to 85 s to prepare it at every start, whether or not a mixing brush was used. Now each combination of features is its own short program,
+   prepared when such a brush is first used (the built-in ones ahead of time, while the app is idle). */
+const MIX_PARTS=[['float','uThick',u=>uNum(u.uThick)>0,'0.0'],['float','uWC',u=>uNum(u.uWC)>0,'0.0'],['float','uTooth',u=>uNum(u.uTooth)>0,'0.0'],['int','uSurf',u=>uNum(u.uSurf)!==0,'0'],['float','uTiltK',u=>uNum(u.uTiltK)>0,'0.0'],
+  ['vec3','uPaper',u=>!!u.uPaper&&u.uPaper[2]>0,'vec3(0.0,1.0,0.0)'],['vec4','uPat',u=>!!u.uPat&&u.uPat[0]>.5,'vec4(0.0,10.0,1.0,0.0)'],['vec4','uSpray',u=>!!u.uSpray&&u.uSpray[0]>0,'vec4(0.0)'],['vec4','uTexSet',u=>!!u.uTexSet&&u.uTexSet[1]>0,'vec4(128.0,0.0,0.0,1.5)'],
+  ['float','uGrain',u=>uNum(u.uGrain)>0,'0.0'],['int','uUseDual',u=>uNum(u.uUseDual)===1,'0'],['int','uUseTip',u=>uNum(u.uUseTip)===1,'0']];
+function mixProg(fs,vs){const parts=MIX_PARTS.filter(p=>fs.includes(`uniform ${p[0]} ${p[1]};`));
+  return splitProgram(fs,vs,u=>parts.reduce((k,p,i)=>p[2](u)?k|1<<i:k,0),k=>program(parts.reduce((s,p,i)=>k>>i&1?s:shaderFix(s,p[0],p[1],p[3]),fs),vs));}
+P.mixload=mixProg(FS_MIXLOAD,VS_FULL);P.mixdab=mixProg(FS_MIXDAB,VS_STAMP);P.mixwet=program(FS_MIXWET,VS_STAMP);P.mixdry=program(FS_MIXDRY);P.mixcomp=program(FS_MIXCOMP,VS_STAMP);
 {const D0=Object.assign({uUseTip:false,uTip:dummy,uAngle:0,uRound:1,uFlip:[1,1],uTipAspect:1,uGrain:0,uGrainScale:[1,1],uPeriod:[1,1],uHard:.8,uRadius:1,uCenter:[0,0],uSpray:[0,0,0,0],uSprayVar:0,uSprayFleck:0,uSprayRing:[0,0,0],uSpraySolid:1,uPaper:[0,1,0],uPat:[0,10,1,0],uTexImg:dummy,uTexSet:[128,0,0,1.5]},DUAL_UNIFORM_DEFAULTS);
  P.mixload.defaults=Object.assign({uUseBase:false,uBase:dummy,uBristles:0},D0);P.mixdab.defaults=Object.assign({uLockAlpha:0,uWetMix:1,uBristles:0,uDryB:0,uStepK:1,uThick:0,uEven:1,uWC:0,uWCEdge:0,uWCPools:0,uWCGran:0,uWCBloom:0,uWCOut:false,uPT:{int:-1},uPSc:1,uTooth:0},D0,SEL_DEF);P.mixwet.defaults=Object.assign({},D0);}
 /* the hidden wetness map of a layer (red channel: 0 dry … 1 soaking) */
@@ -121,4 +129,5 @@ const MIX_PRESETS=[
  ['Big smear (300 px)',null,{size:300,hardness:.5,mix:true,mixLoad:0,mixPick:.9,mixWet:.9,mixDry:0,mixUse:0,mixBristles:30,mixThick:.4,followDir:true,pSize:true,minSize:.6,spacing:.02,smoothing:.6}],
  ['Palette knife mixer','knife',{size:70,hardness:.8,mix:true,mixLoad:.5,mixPick:.8,mixWet:.8,mixDry:0,mixUse:.1,mixBristles:12,mixDryB:.1,mixThick:.5,followDir:true,pSize:true,minSize:.65,spacing:.02}]
 ].map(([name,tip,settings])=>Object.assign({name,tool:'brush',tip:tip?ART_TIPS[tip]:null,smoothing:.45,smoothCurve:true,mixEven:true,pOpacity:false},settings));
+progLater(MIX_PRESETS.flatMap(b=>{const u={uThick:b.mixThick,uWC:b.mixWC,uTooth:b.mixTooth,uUseTip:!!b.tip};return [()=>P.mixload.pick(u),()=>P.mixdab.pick(u)];}));
 library.splice(3,0,{id:'mixing',name:'Mixing (real paint)',builtin:true,presets:MIX_PRESETS,tips:[]});
