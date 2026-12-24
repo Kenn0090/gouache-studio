@@ -525,8 +525,8 @@ void main(){ ivec2 sz=textureSize(uSrc,0); int n=uAxis==0?sz.y:sz.x; int k=int(g
    (progOk). Asking right away made the page wait for each one in turn, which took seconds at start-up on some graphics drivers. */
 const glParallel=gl.getExtension('KHR_parallel_shader_compile');
 function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}
-function progOk(prog){if(prog.pick){progOk(prog.pick({}));return prog;}if(prog._ok)return prog;if(prog._sh){for(const sh of prog._sh)if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));}
-  if(!gl.getProgramParameter(prog.p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog.p));prog._ok=true;prog._sh=null;return prog;}
+function progOk(prog){if(prog.pick){progOk(prog.pick({}));return prog;}if(prog._ok)return prog;/* one question when all is well: each one waits for everything the card still has to draw */
+  if(!gl.getProgramParameter(prog.p,gl.LINK_STATUS)){for(const sh of prog._sh||[])if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));throw new Error(gl.getProgramInfoLog(prog.p));}prog._ok=true;prog._sh=null;return prog;}
 /* Height needs one half-float value plus coverage, rather than three copies of the value.
    RG16F avoids WebView2/D3D11's single-resource limit at 16K, preserving both 16-bit values. */
 function packedShaderSource(src,fragment,names,inputOnly){let declarations='';
@@ -560,7 +560,8 @@ const uNum=v=>v==null?0:typeof v==='object'&&v.int!==undefined?v.int:+v;
 const progNeedsPacked=u=>Object.values(u).some(v=>v instanceof WebGLTexture&&(gpuTextureTargets.get(v)?.packed||gpuTextureTargets.get(v)?.mono));
 function progFor(prog,u,packed){if(prog.pick)prog=prog.pick(u);return packed||progNeedsPacked(u)?packedProgram(prog):prog;}
 /* asking whether the driver has finished does not wait; anything else about an unfinished program does */
-function progDone(p){if(p.pick||p._ok||p._done||!glParallel||gl.isContextLost())return true;return p._done=!!gl.getProgramParameter(p.p,glParallel.COMPLETION_STATUS_KHR);}
+function progDone(p){if(p.pick||p._ok||p._done||!glParallel||gl.isContextLost())return true;if(!gl.getProgramParameter(p.p,glParallel.COMPLETION_STATUS_KHR))return false;
+  p._done=true;try{progOk(p);gl.getUniformLocation(p.p,'uSize');}catch(e){console.warn('graphics program failed',e);}return true;}/* looked at here, between frames, so the first drawing does not have to */
 /* programs worth having ready, prepared one after another while nothing else is going on */
 const progIdle={list:[],now:null,on:false};
 function progLater(fns){if(!glParallel||navigator.webdriver&&!window.__progIdle)return;progIdle.list.push(...fns);if(!progIdle.on){progIdle.on=true;setTimeout(progIdleTick,50);}}

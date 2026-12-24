@@ -646,6 +646,9 @@ function v3DrawWire(g,list,common){gl.bindVertexArray(g.evao);const op=wireOpaci
     for(const it of list){if(!it.count)continue;let r;if(it.start===0&&it.count*3===g.count)r={b:g.eb,count:g.ecount};else{const key=it.start+':'+it.count,cache=g.wireRanges||(g.wireRanges=new Map());r=cache.get(key);if(!r){const edges=meshEdges({idx:v3.mesh.idx.subarray(it.start*3,(it.start+it.count)*3)}),b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,edges,gl.STATIC_DRAW);r={b,count:edges.length};cache.set(key,r);}}
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,r.b);useProg(P3.line,{...common,uCol:wireColA()});gl.drawElements(gl.LINES,r.count,gl.UNSIGNED_INT,0);}}
   finally{gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.eb);if(op){gl.disable(gl.BLEND);gl.depthMask(true);}}}
+/* the other programs the picture is finished with, by what is switched on: outlines, skin blur, floor, background, lens effects */
+function v3SidePrograms(C,list){const {s,bake,mv}=C,L=[];if(s.envBg)L.push(envBgProg());if(bake||mv||v3Unlit())return L;
+  if(list.some(it=>shOutline(it.sh)))L.push(outlineProg());if(list.some(it=>v3KindOf(C,it)==='skin'))L.push(...skinBlurProgs());if(s.floor)L.push(studioFloorProg());if(postActive(s))L.push(...postProgs());return L;}
 /* ask = true (the views on screen): when a program for this picture is still being prepared, nothing is drawn and it returns false, so the view
    keeps its last picture instead of stopping the page until the driver is done (0.98.28). Renders and exports always wait. */
 function v3Render(F,flip,ask){const g=v3.gpu;if(!g)return;gl.blendEquation(gl.FUNC_ADD);const C=v3Ctx(F.time),{s,bake}=C,list=v3List(C),wireOnly=ui.mode==='p3d'&&s.wire&&s.wireOnly,waiting=ask&&!progDone(studioShadowProg()),SU=wireOnly||waiting?{}:studioShadowPrepare(C,list),BV=!wireOnly&&typeof bevelPreviewOn==='function'&&bevelPreviewOn()&&!(bk.fold>0)?bevelPreviewGPU(v3.mesh):null;
@@ -654,7 +657,7 @@ function v3Render(F,flip,ask){const g=v3.gpu;if(!g)return;gl.blendEquation(gl.FU
   const common={...SU,uVP:{m4:VP},uUVs:bake?1:(p3.udim||p3.ua?1:s.uvs),uUseUDIM:false,uUDIMTile:[0,0],uH:T0.height&&s.disp?T0.height.tex:dummy,uDisp:s.disp*.3,uUseH:!!(!bake&&T0.height&&s.disp&&doc.maps.includes('height')),...(typeof bakePreviewUniforms==='function'?bakePreviewUniforms():{uBakeWave:false,uBakeWaveT:0,uBakeWaveAmp:0,uBakeWaveMinY:-1,uBakeWaveMaxY:1,uBakeWaveColor:[226/255,164/255,83/255]})};
   const itemU=new Map();if(!wireOnly)for(const it of list)if(it.T&&it.T.base&&it.count){const kd=v3KindOf(C,it);
     itemU.set(it,v3MeshU(C,common,it,flip,kd!=='hologram'&&kd!=='glass'&&safeMip&&it.start===activeRange.start&&it.count===activeRange.count?safeMip:null));}
-  if(ask){let n=waiting?1:0;for(const U of itemU.values())for(const pr of [P3.mesh,...(BV?[bevelPreviewProgram()]:[]),...(uNum(U.uSh)===11?[furProg()]:[])])if(!progDone(progFor(pr,U)))n++;
+  if(ask){let n=waiting?1:0;if(!wireOnly)for(const pr of v3SidePrograms(C,list))if(!progDone(pr))n++;for(const U of itemU.values())for(const pr of [P3.mesh,...(BV?[bevelPreviewProgram()]:[]),...(uNum(U.uSh)===11?[furProg()]:[])])if(!progDone(progFor(pr,U)))n++;
     if(n){if(!F.shown){const b=BG3[s.bg]||BG3.dark;gl.bindFramebuffer(gl.FRAMEBUFFER,F.rf);gl.clearColor(b[0],b[1],b[2],1);gl.clear(gl.COLOR_BUFFER_BIT);}v3.progWait=true;setTimeout(()=>{v3.dirty=true;requestRender();},40);return false;}}
   v3.progWait=false;F.shown=true;v3Work.scenes++;F.sceneFlip=!!flip;
   gl.bindFramebuffer(gl.FRAMEBUFFER,F.ms);gl.viewport(0,0,F.w,F.h);const bg=BG3[s.bg]||BG3.dark,tr=!!(v3.transparent);gl.clearColor(bg[0],bg[1],bg[2],tr?0:1);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

@@ -14,10 +14,12 @@ const WELCOME_MODES=[['paint','2D Paint','Paint textures on a flat canvas; the 3
 /* (0.98.27, Kenn: "start in 2D paint and then freeze before loading over there") the start-up screen stays until the chosen section is really
    there: it waits for the graphics programs (progsReady, its bar keeps moving), switches behind the screen, and done() lifts it after the first
    picture of the section has been drawn */
+/* nothing is drawn behind the start-up screen while the programs are being prepared: the first picture would stop its moving bar */
+const startHold={on:false};
 function welcomeStartMode(m,done){let last='',same=0,n=0;const lab=(WELCOME_MODES.find(x=>x[0]===m)||[m,m])[1],msg=document.querySelector('#splash .spmsg');if(msg)msg.textContent='Opening '+lab+'…';if(m==='p3d')p3ProgsStart();
   const after=k=>k?requestAnimationFrame(()=>after(k-1)):done&&done(),t0=performance.now();
-  const go=()=>{if(ui.mode!=='paint'||window.__gsOpened){after(1);return;}if(!progsReady()&&performance.now()-t0<P3R_PROGS){setTimeout(go,60);return;}
-    requestAnimationFrame(()=>setTimeout(()=>{try{if(ui.mode==='paint'&&!window.__gsOpened)setMode(m,true);}catch(e){console.error('start in '+m,e);}after(3);},0));};
+  const go=()=>{if(ui.mode!=='paint'||window.__gsOpened){startHold.on=false;after(1);return;}if(!progsReady()&&performance.now()-t0<P3R_PROGS){setTimeout(go,60);return;}
+    startHold.on=false;requestAnimationFrame(()=>setTimeout(()=>{try{if(ui.mode==='paint'&&!window.__gsOpened)setMode(m,true);}catch(e){console.error('start in '+m,e);}after(3);},0));};
   const poll=()=>{const cur=innerWidth+'x'+innerHeight+'@'+screenX+','+screenY;same=cur===last?same+1:0;last=cur;n++;if(same>=3||n>30)go();else setTimeout(poll,150);};poll();}
 function welcomeGo(m,remember){if(remember){prefs.startMode=m;savePrefs();}closeWelcome();if(ui.mode!==m)setMode(m);}
 function closeWelcome(){const w=document.getElementById('welcome');if(w){w.remove();if(typeof aiOfferOnce==='function')setTimeout(aiOfferOnce,700);}document.removeEventListener('keydown',welcomeKey,true);}
@@ -54,5 +56,5 @@ function bootDone(){const s=document.getElementById('splash');const go=()=>{if(s
   /* the section picked with "Always start in" */
   const other=!test&&prefs.setupDone&&prefs.startMode&&prefs.startMode!=='paint'&&WELCOME_MODES.some(x=>x[0]===prefs.startMode);
   const then=()=>{go();if(!test&&!prefs.setupDone){setTimeout(()=>showSetup(true),50);return;}if(test?/[?&]welcome\b/.test(location.search):welcomeOn())setTimeout(showWelcome,50);};
-  if(test||prefs.setupDone)applyLevel();if(other)setTimeout(()=>welcomeStartMode(prefs.startMode,then),20);else setTimeout(then,wait);}
+  if(test||prefs.setupDone)applyLevel();if(other){startHold.on=true;setTimeout(()=>welcomeStartMode(prefs.startMode,then),20);}else setTimeout(then,wait);}
 Object.assign(actions,{welcome:()=>showWelcome(),examples:()=>showWelcome()});

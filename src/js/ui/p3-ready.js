@@ -26,7 +26,7 @@ function p3ReadyEls(){if(p3r.el)return p3r.el;
 function p3ReadyKey(e){if(p3r.on){e.preventDefault();e.stopImmediatePropagation();}}
 function p3ReadyNeeded(){if(prefs.p3Ready===false)return false;if(typeof navigator!=='undefined'&&navigator.webdriver&&!window.__p3Ready)return false;return true;}
 function p3ReadyShow(why){if(!p3ReadyNeeded()||ui.mode!=='p3d')return;const b=p3ReadyEls();b.querySelector('.p3r-why').textContent=why||'';
-  p3r.why=why||'';p3r.t0=performance.now();p3r.good=0;p3r.last=0;p3r.shown=0;p3r.progs=false;p3r.ms=false;p3r.pos=false;p3r.warm=null;p3r.w=null;p3r.warmRan=0;b.querySelector('.p3r-skip').hidden=true;
+  p3r.why=why||'';p3r.t0=performance.now();p3r.good=0;p3r.last=0;p3r.shown=0;p3r.progs=false;p3r.idle=0;p3r.ms=false;p3r.pos=false;p3r.warm=null;p3r.w=null;p3r.warmRan=0;b.querySelector('.p3r-skip').hidden=true;
   if(!p3r.on){p3r.on=true;b.hidden=false;window.addEventListener('keydown',p3ReadyKey,true);window.addEventListener('keyup',p3ReadyKey,true);}
   cancelAnimationFrame(p3r.raf);p3r.raf=requestAnimationFrame(p3ReadyTick);p3ReadyPaint();}
 function p3ReadyEnd(how){if(!p3r.on)return;if(p3r.w)p3ReadyWarmEnd();p3r.on=false;cancelAnimationFrame(p3r.raf);if(p3r.el)p3r.el.hidden=true;
@@ -71,6 +71,8 @@ function p3ReadyTick(t){if(!p3r.on)return;if(ui.mode!=='p3d'){p3ReadyEnd('left')
   /* a smooth frame: drawn quickly with nothing left to build */
   if(!worked&&dt&&dt<p3rFrame()&&!busy&&!(v3.on&&(v3.mapsDirty||v3.editDirty)))p3r.good++;else if(dt>=p3rFrame())p3r.good=0;
   if(v3.on){v3.dirty=true;requestRender(true);}
+  /* (0.98.28) a slow card never draws "smoothly": once nothing is left to load, wait at most six more seconds for it */
+  if(worked||busy||v3.on&&(v3.mapsDirty||v3.editDirty))p3r.idle=0;else if(!p3r.idle)p3r.idle=t;else if(t-p3r.idle>6000)p3r.good=P3R_GOOD;
   const all=p3ReadyPaint(),el0=t-p3r.t0;if(el0>5000&&p3r.el)p3r.el.querySelector('.p3r-skip').hidden=false;
   if(all||el0>P3R_MAX){p3ReadyEnd(all?'ready':'timeout');return;}
   p3r.raf=requestAnimationFrame(p3ReadyTick);}

@@ -1,6 +1,6 @@
 /* 0.98.28 (Kenn: "stop it from freezing while loading the assets for the 3D paint section"): the big drawing programs are split, one short program per
-   look, mask generator and brush kind. Every split program must draw exactly what the complete one draws, and the view must wait for a
-   program that is not ready without stopping the page or showing a wrong picture. */
+   look, mask generator and brush kind. Every split program must draw exactly what the complete one draws. (About 3 minutes: it prepares
+   the complete programs too. The waiting itself is in progwait9828.) */
 const {chromium}=require('playwright');
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 (async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await (await b.newContext({viewport:{width:1300,height:800}})).newPage();
@@ -32,10 +32,4 @@ let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
   for(const name of ['mixdab','mixload'])for(const k in F){const S=g.P[name],u=Object.assign({},base,F[k]);const go=()=>{const t=g.makeTarget(N,N,8,false);g.run(S,t,u);const d=g.captureRegionNow(t,0,0,N,N).data;g.disposeTarget(t);return d;};
    const A=go(),B=whole(S,()=>g.program(S.fs,S.vs),go),d=diff(A,B);n++;let h=0;for(const v of A)h=(h*31+v)|0;seen.add(h);if(d[0]>1)bad.push(name+' '+k+' '+d);}return {bad,n,seen:seen.size};});
  ok(!mix.bad.length&&mix.seen>=16,mix.n+' mixing-brush dabs come out the same as with the complete program ('+mix.seen+' different pictures) '+mix.bad.join(' ; '));
- /* 4. a look whose program is not ready: the view keeps its picture, the page goes on, then the look appears */
- const wait=await p.evaluate(async()=>{const g=__gs,G=document.getElementById('gl').getContext('webgl2'),K=G.getExtension('KHR_parallel_shader_compile');if(!K)return {skip:1};
-  g.doc.v3shade={kind:'std',p:{}};g.v3.dirty=true;g.requestRender(true);await new Promise(r=>setTimeout(r,900));g.P3.mesh.made.delete(5);const q=G.getProgramParameter.bind(G);let hold=true,asked=0;
-  const target=()=>g.P3.mesh.made.get(5);G.getProgramParameter=(pr,k)=>{const t=target();if(hold&&t&&(pr===t.p||t.packedVariant&&pr===t.packedVariant.p)){asked++;if(k===K.COMPLETION_STATUS_KHR)return false;throw new Error('waited for an unfinished program');}return q(pr,k);};
-  const n0=g.v3Work.scenes;g.doc.v3shade={kind:'cel',p:{}};g.v3.dirty=true;g.requestRender(true);await new Promise(r=>setTimeout(r,700));const during=g.v3Work.scenes-n0,w=g.v3.progWait;hold=false;await new Promise(r=>setTimeout(r,1500));const after=g.v3Work.scenes-n0;delete G.getProgramParameter;return {asked,during,after,w,end:g.v3.progWait};});
- console.log(JSON.stringify(wait));ok(wait.skip||wait.asked>0&&wait.during===0&&wait.w===true&&wait.after>0&&wait.end===false,'while a look is being prepared the view keeps its picture and the page never waits; then it is drawn');
  ok(!errs.length,'no page errors '+errs.join(' | '));await b.close();console.log(fails?fails+' FAILED':'ALL PASS');process.exit(fails?1:0);})();

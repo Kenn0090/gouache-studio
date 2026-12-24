@@ -49,9 +49,10 @@ function shOutline(sh){if(!sh)return null;const P=shParams(sh);
   if((sh.kind==='std'||sh.kind==='skin')&&P.oline)return {w:P.outline==null?2:P.outline,mode:1,dark:0,col:P.ocol||[0,0,0],wobble:0};
   if(sh.kind==='ink')return {w:P.outline,mode:P.omode?1:0,dark:P.odark,col:P.ocol,wobble:P.wobble};
   if(sh.kind==='hatch'&&P.outlineOn)return {w:P.outline,mode:1,dark:0,col:P.ocol,wobble:P.outlineWobble,opacity:P.outlineOpacity};return null;}
+const outlineProg=()=>P3OUT||(P3OUT=prog3(VS_3DOUT,FS_3DOUT));
 function v3DrawOutlines(list,common,F,flip){const eye=v3Eye(),c=v3.cam,dist=Math.hypot(eye[0]-c.tx,eye[1]-c.ty,eye[2]-c.tz),pxW=2*dist*Math.tan(v3s().fov*Math.PI/360)/F.h;let on=false;
   for(const it of list){const sh=it.sh,O=shOutline(sh);if(!O||!(O.w>0)||O.opacity===0||!it.count||!it.T||!it.T.base)continue;
-    if(!P3OUT)P3OUT=prog3(VS_3DOUT,FS_3DOUT);on=true;
+    outlineProg();on=true;
     const opacity=O.opacity??1;
     if(opacity<1){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);}
     useProg(P3OUT,Object.assign({},common,{uOutW:O.w*pxW,uCol:[...O.col,opacity],uCamO:eye,uOutP:[O.mode,O.dark,0,0],uWob:O.wobble,uBase:it.T.base.tex}));
