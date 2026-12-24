@@ -102,7 +102,8 @@ void main(){ vec2 ndc=gl_FragCoord.xy/uSize*2.0-1.0; if(uFlip==1) ndc.y=-ndc.y; 
   float t=uBlur*3.0; vec3 c=t<1.0?mix(textureLod(uEnvSrc,uv,0.0).rgb,texture(uL0,uv).rgb,t):t<2.0?mix(texture(uL0,uv).rgb,texture(uL1,uv).rgb,t-1.0):mix(texture(uL1,uv).rgb,texture(uL2,uv).rgb,t-2.0);
   c=tone(c*uI*uExpo); o=vec4(pow(clamp(c,0.0,1.0),vec3(1.0/2.2)),1.0); }`;
 let P_ENVBG=null;
-function envDrawBg(F,VP,flip){const s=v3s(),E=env;if(!s.envBg||!E||!E.src||E.lv.length<3||envOf(s)==='none'||envOf(s)!==E.key)return false;if(!P_ENVBG)P_ENVBG=program(FS_ENVBG);
+const envBgProg=()=>P_ENVBG||(P_ENVBG=program(FS_ENVBG));
+function envDrawBg(F,VP,flip){const s=v3s(),E=env;if(!s.envBg||!E||!E.src||E.lv.length<3||envOf(s)==='none'||envOf(s)!==E.key)return false;envBgProg();
   gl.disable(gl.DEPTH_TEST);useProg(P_ENVBG,{uInvVP:{m4:m4inv(VP)},uSize:[F.w,F.h],uEnvSrc:E.src.tex,uL0:E.lv[0].tex,uL1:E.lv[1].tex,uL2:E.lv[2].tex,uBlur:s.envBlur==null?.35:s.envBlur,uRot:(s.envRot||0)/360,uI:s.envI==null?1:s.envI,uExpo:s.expo,uTone:{int:toneInt(s)},uFlip:!!flip});
   gl.bindVertexArray(vao);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.enable(gl.DEPTH_TEST);return true;}
 function m4inv(m){const inv=new Float32Array(16),a=m;

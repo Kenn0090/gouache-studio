@@ -131,7 +131,8 @@ function run(prog,target,u,opts){runStat.n++;{const a=target?(scissorNow?Math.mi
 /* select a program and set its uniforms (textures go to units 0,1,2...) */
 function useProg(prog,u,packedOut){
   if(prog.defaults)u=Object.assign({},prog.defaults,u);
-  if(packedOut||Object.values(u).some(v=>v instanceof WebGLTexture&&(gpuTextureTargets.get(v)?.packed||gpuTextureTargets.get(v)?.mono))){prog=packedProgram(prog);u=Object.assign({gsPackedTint:{int:0},gsPackedDst:dummy},u,{gsPackedOut:!!packedOut});for(const k of prog.packNames){const t=gpuTextureTargets.get(u[k]);u['gsPacked_'+k]=!!t?.packed;u['gsMono_'+k]=!!t?.mono;}}
+  if(prog.pick)prog=prog.pick(u);
+  if(packedOut||progNeedsPacked(u)){prog=packedProgram(prog);u=Object.assign({gsPackedTint:{int:0},gsPackedDst:dummy},u,{gsPackedOut:!!packedOut});for(const k of prog.packNames){const t=gpuTextureTargets.get(u[k]);u['gsPacked_'+k]=!!t?.packed;u['gsMono_'+k]=!!t?.mono;}}
   if(!prog._ok)progOk(prog);
   gl.useProgram(prog.p);let unit=0;
   for(const k in u){const v=u[k];let l=prog.locs[k];if(l===undefined)l=prog.locs[k]=gl.getUniformLocation(prog.p,k);if(l===null)continue;

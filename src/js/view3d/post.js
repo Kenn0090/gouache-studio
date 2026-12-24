@@ -73,9 +73,10 @@ function postTex(w,h,filter){const t=gl.createTexture();gl.bindTexture(gl.TEXTUR
 function postFreeT(t){if(!t)return;gl.deleteTexture(t.tex);gl.deleteFramebuffer(t.fbo);}
 function v3PostFree(F){const X=F&&F.px;if(!X)return;postFreeT(X.a);postFreeT(X.b0);postFreeT(X.b1);postFreeT(X.ao0);postFreeT(X.ao1);if(X.dt){gl.deleteTexture(X.dt);gl.deleteFramebuffer(X.df);}F.px=null;}
 /* run after the model is resolved into F.rf; the result goes back into F.rf */
+function postProgs(){if(!P_PC){P_PAO=program(FS_POSTAO);P_PAOB=program(FS_POSTAOB);P_PTH=program(FS_POSTTH);P_PBL=program(FS_POSTBL);P_PC=program(FS_POSTC);}return [P_PAO,P_PAOB,P_PTH,P_PBL,P_PC];}
 function v3Post(F,reuse){const s=v3s();if(!postActive(s))return false;const p=postOf(s),needD=p.dof.on||p.ao.on;
   if(reuse&&(!F.px?.valid||F.px.w!==F.w||F.px.h!==F.h||F.px.key!==JSON.stringify(p)+(p.dof.on?'|'+v3.cam.dist+v3.cam.yaw+v3.cam.pitch:'')))return false;
-  if(!P_PC){P_PAO=program(FS_POSTAO);P_PAOB=program(FS_POSTAOB);P_PTH=program(FS_POSTTH);P_PBL=program(FS_POSTBL);P_PC=program(FS_POSTC);}
+  postProgs();
   let X=F.px;if(X&&(X.w!==F.w||X.h!==F.h)){v3PostFree(F);X=null;}
   if(!X){X=F.px={w:F.w,h:F.h,a:postTex(F.w,F.h,gl.LINEAR),b0:postTex(Math.max(1,F.w>>1),Math.max(1,F.h>>1),gl.LINEAR),b1:postTex(Math.max(1,F.w>>1),Math.max(1,F.h>>1),gl.LINEAR)};}
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.bindVertexArray(vao);

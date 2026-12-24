@@ -6,7 +6,7 @@ const perf={on:false,frames:[],worst:null,last:0};
 /* (0.30) Painting speed: while a stroke is being drawn, the screen is refreshed at most this often (ms apart).
    The paint itself lands exactly the same; only how often the picture is redrawn changes. */
 const PAINT_GAP={balanced:33,fast:70};let lastPaintFrame=0;
-function frame(){raf=0;if(typeof tabDocs!=='undefined'&&tabDocs.hold||typeof p3rHold==='function'&&p3rHold()){requestRender();return;}const t0=performance.now();
+function frame(){raf=0;if(typeof tabDocs!=='undefined'&&tabDocs.hold||typeof p3rHold==='function'&&(p3rHold()||startHold.on)){requestRender();return;}const t0=performance.now();
   const autoPaintGap=prefs.paintSpeed!=='best'&&stroke?.space?.viewportBounds&&doc.w*doc.h>=16777216&&allLayers().length>=4?33:0;
   /* (0.97.15, Kenn: painting on a mask with generators and filters is slow) a mask with generator or filter rows is worked out again from its first row on every redraw while you paint; redraw it less often (the paint still lands at full speed, and the result is exact when you lift) */
   const stackGap=(()=>{const M=stroke&&stroke.L&&stroke.L.maskOf&&stroke.L.maskOf.mask,S=M&&M.stack;if(!S)return 0;const n=S.filter(r=>r.on!==false&&r.kind!=='paint'&&r.kind!=='fill').length;return n?Math.min(250,60+30*n):0;})();

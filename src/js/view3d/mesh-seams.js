@@ -90,10 +90,11 @@ void main(){int t=vFace;vec3 b=vec3(1.0-vBary.x-vBary.y,vBary);vec2 a=uvAt(t,0)*
  if((borders&2)!=0)distance=min(distance,b.y*area/max(length(d-a),1e-8));
  if((borders&4)!=0)distance=min(distance,b.z*area/max(length(a-c),1e-8));
  float lod=distance>=1e19?16.0:clamp(floor(log2(max(distance,1.0))),0.0,16.0);o=vec4(lod/16.0,0.0,0.0,1.0);}`;
+const seamLodProg=()=>seamLodProgram||(seamLodProgram=prog3(VS_SEAMBLUR,FS_SEAMLOD));
 function seamMipLimit(range){const C=seamBlurMesh(range);if(!C)return null;
  if(!C.safeLod||C.safeLod.w!==doc.w||C.safeLod.h!==doc.h){if(C.safeLod)disposeTarget(C.safeLod);C.safeLod=makeTarget(doc.w,doc.h,8,false,false,true);clearTarget(C.safeLod,[0,0,0,0]);
   gl.bindTexture(gl.TEXTURE_2D,C.safeLod.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);setWrap(C.safeLod,false);
-  if(!seamLodProgram)seamLodProgram=prog3(VS_SEAMBLUR,FS_SEAMLOD);bindTarget(C.safeLod);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+  seamLodProg();bindTarget(C.safeLod);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   useProg(seamLodProgram,{uFaces:C.tex,uSize:[doc.w,doc.h]});gl.bindVertexArray(C.vao);gl.drawArrays(gl.TRIANGLES,0,C.count*3);gl.bindVertexArray(vao);}
  return C.safeLod;}
 /* The view's bilinear and mip reads straddle atlas edges. Keep a short, nearest-island
@@ -103,7 +104,7 @@ let seamPadPrograms=null;
 const SEAM_OWNER_GLSL=`ivec2 ownerAt(sampler2D img,ivec2 p){ivec4 b=ivec4(round(texelFetch(img,p,0)*255.0));return ivec2(b.x*256+b.y,b.z*256+b.w)-1;}
 vec4 ownerPack(ivec2 p){ivec2 v=p+1;return vec4(v.x/256,v.x%256,v.y/256,v.y%256)/255.0;}`;
 function seamPadOwners(){const edges=seamBlurMesh();return edges?.pad?.w===doc.w&&edges.pad.h===doc.h?edges.pad.tex:null;}
-function seamBlurPadding(C,dst,region){if(!seamPadPrograms)seamPadPrograms={
+function seamPadProgs(){return seamPadPrograms||(seamPadPrograms={
  seed:prog3(VS_SEAMBLUR,SEAM_OWNER_GLSL+`void main(){o=ownerPack(ivec2(gl_FragCoord.xy));}`),
  grow:program(SEAM_OWNER_GLSL+`uniform sampler2D uOwners;
  void main(){ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(uOwners,0),best=ivec2(-1);float distance=1e20;
@@ -112,7 +113,8 @@ function seamBlurPadding(C,dst,region){if(!seamPadPrograms)seamPadPrograms={
  if(d<distance){distance=d;best=owner;}}o=any(lessThan(best,ivec2(0)))?vec4(0):ownerPack(best);}`),
  apply:program(SEAM_OWNER_GLSL+`uniform sampler2D uOwners;uniform sampler2D uSrc;uniform vec2 uOffset;
  void main(){ivec2 p=ivec2(gl_FragCoord.xy)+ivec2(uOffset),owner=ownerAt(uOwners,p);vec2 delta=vec2(owner-p);
- o=texelFetch(uSrc,all(greaterThanEqual(owner,ivec2(0)))&&dot(delta,delta)<=64.0?owner:p,0);}`)};
+ o=texelFetch(uSrc,all(greaterThanEqual(owner,ivec2(0)))&&dot(delta,delta)<=64.0?owner:p,0);}`)});}
+function seamBlurPadding(C,dst,region){seamPadProgs();
  if(!C.pad||C.pad.w!==dst.w||C.pad.h!==dst.h){if(C.pad)disposeTarget(C.pad);C.pad=makeTarget(dst.w,dst.h,8,false);
   const tmp=makeTarget(dst.w,dst.h,8,false);try{clearTarget(C.pad,[0,0,0,0]);useProg(seamPadPrograms.seed,{});bindTarget(C.pad);
    gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.bindVertexArray(C.vao);gl.drawArrays(gl.TRIANGLES,0,C.count*3);gl.bindVertexArray(vao);

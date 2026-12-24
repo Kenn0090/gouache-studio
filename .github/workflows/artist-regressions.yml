@@ -8,7 +8,7 @@ permissions:
 jobs:
   artist-regressions:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

@@ -388,6 +388,7 @@ const prevC=$('#brushPrev');const prevFloats=[],prevCache=new WeakMap(),prevRO=n
 function schedulePreview(){if(prevQueued)return;prevQueued=true;requestAnimationFrame(()=>{prevQueued=false;try{drawBrushPreview();}catch(e){console.error(e);}});}
 function drawBrushPreview(){
   if(stroke){schedulePreview();return;}
+  if([P.stamp,P.merge,P.smudge].map(progDone).includes(false)){setTimeout(schedulePreview,150);return;}/* (0.98.28) the panel's preview held the whole start-up until the brush program was ready */
   drawPreviewOn(prevC,$('#prevNote'));
   for(let i=prevFloats.length-1;i>=0;i--){const f=prevFloats[i];if(!f.canvas.isConnected||(f.win&&f.win.closed)){prevRO.unobserve(f.canvas);const T=prevCache.get(f.canvas);if(T)[T.t,T.s,T.b,T.x].forEach(disposeTarget);prevFloats.splice(i,1);continue;}drawPreviewOn(f.canvas,f.note);}}
 /* draws the live stroke preview on one canvas (the panel's, the floating one, or the one in its own window) */

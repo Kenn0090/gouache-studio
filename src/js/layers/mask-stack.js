@@ -514,7 +514,8 @@ const msAnchorNames=()=>{const out=[];for(const n of allNodes(doc.root))for(cons
 function msAnchorCurv(name,ctx,wrap){const A=msAnchor(name),H=A&&mapT(A,'height');if(!H||H.empty)return null;return withUVWrap(wrap,[H],()=>{const t=acquireD(8),b1=blurOf(H,3),b2=blurOf(H,9);
   run(P.f_curv,t,{uH:H.tex,uB1:b1.tex,uB2:b2.tex,uStr:1.5,uMode:{int:0}});release(b1);release(b2);ctx.tmp.push(t);return t;});}
 let P_MS=null;
-function msProgs(){if(!P_MS)P_MS={blend:program(FS_MSBLEND),src:program(FS_MSSRC),gen:program(FS_MSGEN),zone:program(FS_MSZONE),vol:program(FS_MSVOL),own:program(FS_MSOWN),curv:program(FS_MSCURV),anc:program(FS_MSANC)};return P_MS;}
+/* (0.98.28) one program per generator: all of them together took the driver up to 20 s */
+function msProgs(){if(!P_MS)P_MS={blend:program(FS_MSBLEND),src:program(FS_MSSRC),gen:splitProgram(FS_MSGEN,undefined,u=>uNum(u.uG),k=>program(shaderFix(FS_MSGEN,'int','uG',k))),zone:program(FS_MSZONE),vol:program(FS_MSVOL),own:program(FS_MSOWN),curv:program(FS_MSCURV),anc:program(FS_MSANC)};return P_MS;}
 
 /* ---- what the rows read: mesh maps (baked, converted, or in 2D the document's maps) and the model's surface ---- */
 function msMeshTex(k){const M=doc.meshMaps||{};if(M[k])return M[k];if(k&&k.startsWith('cv:')&&M[k])return M[k];
@@ -895,7 +896,8 @@ function msGenDefaults(g){
   return base;
 }
 /* (0.58) the mask shaders are big: compile them while the app is idle after start-up, not when the first smart mask is added */
-(typeof requestIdleCallback==='function'?(f=>requestIdleCallback(f,{timeout:12000})):(f=>setTimeout(f,6000)))(()=>{try{if(!stroke&&!xf)msProgs();}catch(e){}});
+(typeof requestIdleCallback==='function'?(f=>requestIdleCallback(f,{timeout:12000})):(f=>setTimeout(f,6000)))(()=>{try{if(!stroke&&!xf)msProgs();}catch(e){}
+  progLater(MS_GENS.map((g,i)=>()=>msProgs().gen.pick({uG:{int:i}})));});
 
 /* A dropped texture stays editable as a picture row; adding it is one undo step. */
 function msAddImageTarget(L,t,name){

@@ -25,7 +25,7 @@ void main(){ vec2 uv=gl_FragCoord.xy/uSz,px=1.0/uSz; vec4 s=texture(uScene,uv), 
   float e=min(min(texture(uD,uv+vec2(px.x,0.0)).a,texture(uD,uv-vec2(px.x,0.0)).a),min(texture(uD,uv+vec2(0.0,px.y)).a,texture(uD,uv-vec2(0.0,px.y)).a));
   vec3 delta=disp(A*dec(b.rgb))-disp(A*dec(d.rgb));
   o=vec4(clamp(s.rgb+delta*d.a*e*uK,0.0,1.0),s.a); }`;
-let P_SKBLUR=null,P_SKCOMB=null;const skb={F:null};
+let P_SKBLUR=null,P_SKCOMB=null;const skinBlurProgs=()=>{if(!P_SKBLUR){P_SKBLUR=program(FS_SKBLUR);P_SKCOMB=program(FS_SKCOMB);}return [P_SKBLUR,P_SKCOMB];};const skb={F:null};
 function skbFree(){const X=skb.F;if(!X)return;for(const t of [X.d,X.a,X.b0,X.b1,X.sc])postFreeT(t);if(X.dt)gl.deleteTexture(X.dt);if(X.df)gl.deleteFramebuffer(X.df);skb.F=null;}
 function skbTargets(w,h){let X=skb.F;if(X&&(X.w!==w||X.h!==h)){skbFree();X=null;}if(X)return X;
   X=skb.F={w,h,d:postTex(w,h,gl.LINEAR),a:postTex(w,h,gl.NEAREST),b0:postTex(w,h,gl.LINEAR),b1:postTex(w,h,gl.LINEAR),sc:postTex(w,h,gl.NEAREST)};
@@ -42,7 +42,7 @@ function skinBlurPass(F,C,list,common,flip,g){
   const items=list.filter(it=>{const sh=it.sh||v3ShadeOf(doc);return it.count&&it.T&&it.T.base&&sh&&sh.kind==='skin'&&(shParams(sh).blur??1)>0;});
   if(!items.length||v3Unlit())return;
   const P=shParams(items[0].sh||v3ShadeOf(doc)),R=skbRadius(P,F);if(Math.max(...R)<0.75)return;
-  if(!P_SKBLUR){P_SKBLUR=program(FS_SKBLUR);P_SKCOMB=program(FS_SKCOMB);}
+  skinBlurProgs();
   const X=skbTargets(F.w,F.h);
   /* the scene's depth and colour */
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,F.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,X.d.fbo);gl.blitFramebuffer(0,0,F.w,F.h,0,0,F.w,F.h,gl.DEPTH_BUFFER_BIT,gl.NEAREST);
@@ -55,7 +55,7 @@ function skinBlurPass(F,C,list,common,flip,g){
       for(const it of items){const U=v3MeshU(C,common,it,flip,null);U.uSkinPass={int:pass};useProg(P3.mesh,U);gl.drawElements(gl.TRIANGLES,it.count*3,gl.UNSIGNED_INT,it.start*12);}}}
   finally{/* (0.98.21) back to the normal drawing on EVERY copy of the program: with one-channel grey maps (4096 px and up) the passes ran on the
     packed copy, and only the plain one was reset, so the model kept drawing the bare skin colour (Georgian: "looks unlit" after Scatter depth) */
-    for(const pr of [P3.mesh,P3.mesh.packedVariant])if(pr&&pr.p){try{gl.useProgram(pr.p);const l=gl.getUniformLocation(pr.p,'uSkinPass');if(l)gl.uniform1i(l,0);}catch(e){}}/* back to the normal drawing for every later frame */gl.depthMask(true);gl.disable(gl.DEPTH_TEST);gl.disable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(0,0);gl.bindVertexArray(vao);}
+    for(const pr of [...P3.mesh.made.values()].flatMap(p=>[p,p.packedVariant]))if(pr&&pr.p){try{gl.useProgram(pr.p);const l=gl.getUniformLocation(pr.p,'uSkinPass');if(l)gl.uniform1i(l,0);}catch(e){}}/* back to the normal drawing for every later frame */gl.depthMask(true);gl.disable(gl.DEPTH_TEST);gl.disable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(0,0);gl.bindVertexArray(vao);}
   /* 2. blurred across, then down */
   const sz=[F.w,F.h];run(P_SKBLUR,X.b0,{uSrc:X.d.tex,uDepth:X.dt,uDir:[1,0],uR:R,uSz:sz});run(P_SKBLUR,X.b1,{uSrc:X.b0.tex,uDepth:X.dt,uDir:[0,1],uR:R,uSz:sz});
   /* 3. sharp under-skin light swapped for the blurred one */

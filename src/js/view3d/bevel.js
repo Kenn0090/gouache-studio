@@ -124,8 +124,8 @@ function bvScreenFree(s){if(s.G){bkFreeMRT(s.G);gl.deleteRenderbuffer(s.depth);s
 function bevelPreviewGPU(m,slot='low'){if(!m)return null;if(m.subF&&m.src)m=m.src;let s=bvGPU[slot];if(s&&s.mesh===m&&s.idx===m.idx&&s.pos===m.pos&&s.nrm===m.nrm)return s;
   bevelFreeGPU(s);s=bvGPU[slot]={mesh:m,idx:m.idx,pos:m.pos,nrm:m.nrm,hg:null,disposed:false};
   s.ready=bkHighGPU(m,()=>{},false).then(async hg=>{if(s.disposed){bkFreeHigh(hg);return;}s.hg=hg;await bvPrepareInfo(hg,bvSettings());if(!s.disposed){v3.dirty=true;requestRender();}}).catch(e=>{if(!s.disposed){s.error=String(e);if(s.hg){bkFreeHigh(s.hg);s.hg=null;}bvScreenFree(s);bvStatus();toast('Bevel preview: '+e.message);}});bvStatus();return s;}
-function bevelPreviewProgram(high=false){if(high)return P_BVHIGH||(P_BVHIGH=Object.assign(prog3(VS_3D,'uniform float uBVAlpha;\n'+bvScreenMaterial(FS_3D).replace('vec3 T=normalize(vTan.xyz-Ng*dot(Ng,vTan.xyz)), B=cross(Ng,T)*vTan.w;','vec3 T=normalize(cross(abs(Ng.z)<.95?vec3(0,0,1):vec3(0,1,0),Ng)), B=cross(Ng,T);').replaceAll('vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)),1.0)','vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)),uBVAlpha)')),{decodeOnly:true}));
-  return P_BV3||(P_BV3=Object.assign(prog3(VS_3D,bvScreenMaterial(FS_3D)),{decodeOnly:true}));}
+function bevelPreviewProgram(high=false){if(high)return P_BVHIGH||(P_BVHIGH=litProgram(VS_3D,'uniform float uBVAlpha;\n'+bvScreenMaterial(FS_3D).replace('vec3 T=normalize(vTan.xyz-Ng*dot(Ng,vTan.xyz)), B=cross(Ng,T)*vTan.w;','vec3 T=normalize(cross(abs(Ng.z)<.95?vec3(0,0,1):vec3(0,1,0),Ng)), B=cross(Ng,T);').replaceAll('vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)),1.0)','vec4(pow(clamp(col,0.0,1.0),vec3(1.0/2.2)),uBVAlpha)'),{decodeOnly:true}));
+  return P_BV3||(P_BV3=litProgram(VS_3D,bvScreenMaterial(FS_3D),{decodeOnly:true}));}
 function bvPrograms(){if(!P_BVGEOM)P_BVGEOM=prog3(VS_3D,`in vec3 vP;in vec3 vN;in vec2 vT;in vec4 vTan;
 uniform sampler2D uNrm;uniform sampler2D uBase;uniform sampler2D uOpac;uniform int uHas;uniform int uClip;uniform int uBackdrop;uniform int uHigh;uniform vec2 uPN;
 layout(location=1) out vec4 oG;layout(location=2) out vec4 oS;
